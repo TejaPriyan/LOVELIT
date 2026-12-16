@@ -1,0 +1,61 @@
+/* LOVELIT design tokens. The palette comes from the brief; everything else is derived from it. */
+:root {
+  --ivory: #fff8f1;
+  --paper: #fffdf9;
+  --blush: #f4dce3;
+  --blush-soft: #fbeef1;
+  --rose: #c98799;
+  --rose-deep: #8b4f63;
+  --rose-darker: #733f51;
+  --sage: #dde8d6;
+  --sage-deep: #5d7a56;
+  --lavender: #e9e0f4;
+  --kraft: #ead9c5;
+  --ink: #30262c;
+  --ink-soft: #675760;
+  --ink-faint: #75656d; /* the lightest grey that still reads: 5.4:1 on paper, 5.2:1 on ivory */
+  --line: #e8d9cb;
+  --line-strong: #d6c1ae;
+  --danger: #a23b4e;
+  --danger-soft: #f8e1e5;
+  --success: #44703f; /* 4.9:1 on its own soft green */
+  --success-soft: #e3efe0;
+  --warn-soft: #fbf0d6;
+
+  --font-display: 'Pagella', 'Lovelit Sans', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Lovelit Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-script: 'Chorus', 'Pagella', Georgia, serif;
+  --font-mono: 'Cursor', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.375rem;
+  --step-3: clamp(1.6rem, 1.2rem + 1.3vw, 2.1rem);
+  --step-4: clamp(2rem, 1.3rem + 2.2vw, 3rem);
+  --step-5: clamp(2.6rem, 1.4rem + 4.2vw, 4.6rem);
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+  --s-9: 112px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  --shadow-paper: 0 1px 0 rgba(48, 38, 44, 0.05), 0 10px 26px -14px rgba(139, 79, 99, 0.35);
+  --shadow-lift: 0 2px 0 rgba(48, 38, 44, 0.05), 0 22px 44px -22px rgba(139, 79, 99, 0.5);
+  --shadow-pop: 0 18px 50px -10px rgba(48, 38, 44, 0.35);
+
+  --header-h: 68px;
+  --container: 1180px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}

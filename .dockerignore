@@ -1,0 +1,11 @@
+node_modules
+dist
+data
+.git
+.env
+.env.*
+!.env.example
+tests
+*.log
+.DS_Store
+web/styles/fonts.generated.css

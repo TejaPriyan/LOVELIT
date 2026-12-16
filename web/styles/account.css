@@ -1,0 +1,93 @@
+/* Sign in, create an account, the account page and the privacy page. */
+
+.auth {
+  width: min(100%, 440px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-5);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 20px 4px;
+  box-shadow: var(--shadow-paper);
+}
+.auth-mark {
+  color: var(--rose-deep);
+}
+.auth h1 {
+  font-size: var(--step-4);
+}
+.auth .lede {
+  font-size: 1rem;
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.auth-switch {
+  color: var(--ink-soft);
+}
+.auth-forgot {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.auth-forgot summary {
+  padding-block: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.auth-forgot p {
+  margin-top: var(--s-2);
+}
+.check-small {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.field-optional {
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+}
+.account-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding-block: var(--s-6);
+  border-top: 1px solid var(--line);
+}
+.account-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.account-section h2 {
+  font-size: var(--step-2);
+}
+.account-section .form-stack {
+  width: 100%;
+}
+.account-email {
+  font-weight: 600;
+}
+.account-danger p {
+  max-width: 54ch;
+  color: var(--ink-soft);
+}
+
+.policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+.policy h2 {
+  font-size: var(--step-2);
+  margin-bottom: var(--s-2);
+}

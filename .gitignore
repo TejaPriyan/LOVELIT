@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/*
+!data/.gitkeep
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+tests/e2e/output/
+web/styles/fonts.generated.css

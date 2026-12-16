@@ -143,6 +143,7 @@ function claimGuestContent(ctx: Ctx, fromId: string, toId: string): void {
     }
     db.run('UPDATE projects SET owner_id = ? WHERE owner_id = ?', toId, fromId);
     db.run('UPDATE media SET owner_id = ? WHERE owner_id = ?', toId, fromId);
+    db.run('UPDATE voice_notes SET owner_id = ? WHERE owner_id = ?', toId, fromId);
     db.run('UPDATE publications SET owner_id = ? WHERE owner_id = ?', toId, fromId);
     db.run('UPDATE render_jobs SET owner_id = ? WHERE owner_id = ?', toId, fromId);
     db.run('UPDATE orders SET principal_id = ? WHERE principal_id = ?', toId, fromId);

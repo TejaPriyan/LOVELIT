@@ -1,6 +1,6 @@
 // Party things: cake, champagne, mortarboard, balloons, gift box, hat, cupcake, bunting and confetti (free).
 
-import { art, at, c, circle, defs, ellipse, groundShadow, path, radial, rect, seeded, spin, stroke, twinkle, url, type Draft } from './kit.ts';
+import { art, at, c, circle, defs, ellipse, groundShadow, path, radial, rect, seeded, spin, starPath, stroke, twinkle, url, type Draft } from './kit.ts';
 
 const EDGE = (key: string): string => c(key, 'd', 28);
 const outline = (key: string, w = 1.3): string => `stroke="${EDGE(key)}" stroke-width="${w}" stroke-linejoin="round"`;
@@ -320,6 +320,116 @@ export function celebration(): Draft[] {
         h: 260,
         slots: [['conf-a', 'First colour', '#E8A1B3'], ['conf-b', 'Second colour', '#F2C14E'], ['conf-c', 'Third colour', '#9DB7D5'], ['conf-d', 'Fourth colour', '#B7C9A8']],
         markup: m,
+      }),
+    );
+  }
+
+  // pedestal birthday cake topped with berries and five glowing candles
+  {
+    const candleX = [82, 108, 134, 160, 186];
+    const candleTop = [82, 74, 68, 74, 82];
+    let candles = '';
+    candleX.forEach((x, i) => {
+      const top = candleTop[i]!;
+      const h = 132 - top;
+      candles +=
+        circle(x, top - 14, 22, url('ccglow')) +
+        rect(x - 3.5, top, 7, h, c('candle'), outline('candle', 1), 2) +
+        stroke(`M${x - 3.5} ${top + 12}L${x + 3.5} ${top + 8}M${x - 3.5} ${top + 26}L${x + 3.5} ${top + 22}M${x - 3.5} ${top + 40}L${x + 3.5} ${top + 36}`, c('berry', 'l', 14), 2, 'stroke-opacity="0.85"') +
+        path(`M${x} ${top - 26}C${x + 9} ${top - 15} ${x + 9} ${top - 4} ${x} ${top}C${x - 9} ${top - 4} ${x - 9} ${top - 15} ${x} ${top - 26}Z`, c('flame'), outline('flame', 0.9)) +
+        path(`M${x} ${top - 16}C${x + 4} ${top - 10} ${x + 4} ${top - 4} ${x} ${top - 2}C${x - 4} ${top - 4} ${x - 4} ${top - 10} ${x} ${top - 16}Z`, c('flame', 'l', 45));
+    });
+    let pearls = '';
+    for (let x = 62; x <= 206; x += 16) pearls += circle(x, 224, 4.2, c('frosting', 'l', 10), outline('frosting', 0.9));
+    let berries = '';
+    for (const bx of [66, 95, 121, 147, 173, 202]) {
+      berries += circle(bx, 129, 8.5, c('berry'), outline('berry', 1)) + circle(bx - 2.6, 126.4, 2.5, '#FFFFFF', 'fill-opacity="0.65"');
+    }
+    out.push(
+      art({
+        id: 'party.cake-candles',
+        name: 'Birthday cake with glowing candles',
+        category: 'celebration',
+        tags: ['cake', 'birthday', 'candles', 'glow', 'wish', 'celebrate', 'party', 'sticker'],
+        w: 268,
+        h: 288,
+        slots: [['sponge', 'Cake', '#F3D4B0'], ['frosting', 'Frosting', '#FBE4EC'], ['berry', 'Berries', '#D6657D'], ['candle', 'Candles', '#C4D7ED'], ['flame', 'Candle glow', '#F7C95C'], ['stand', 'Cake stand', '#EADCD0']],
+        markup:
+          defs(`<radialGradient id="@@ccglow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${c('flame', 'l', 30)}" stop-opacity="0.65"/><stop offset="0.55" stop-color="${c('flame')}" stop-opacity="0.22"/><stop offset="1" stop-color="${c('flame')}" stop-opacity="0"/></radialGradient>`) +
+          groundShadow(134, 276, 86, 8) +
+          // pedestal stand
+          ellipse(134, 270, 56, 10, c('stand', 'd', 6), outline('stand')) +
+          path('M118 242H150L144 268H124Z', c('stand'), outline('stand')) +
+          ellipse(134, 236, 114, 14, c('stand', 'l', 6), outline('stand')) +
+          ellipse(134, 233, 94, 8, c('stand', 'l', 18), 'fill-opacity="0.75"') +
+          // sponge body with cream filling band
+          rect(52, 134, 164, 94, c('sponge'), outline('sponge'), 12) +
+          rect(53, 178, 162, 12, c('frosting'), 'fill-opacity="0.92"') +
+          stroke('M54 184H214', c('berry', 'l', 22), 1.6, 'stroke-opacity="0.55"') +
+          pearls +
+          // frosted top glaze + drips
+          frosted(52, 126, 164, [18, 48, 82, 116, 146], [26, 16, 30, 18, 24]) +
+          berries +
+          candles +
+          at(44, 62, twinkle(10, 'flame')) +
+          at(224, 58, twinkle(12, 'flame')) +
+          at(134, 22, twinkle(9, 'flame')),
+      }),
+    );
+  }
+
+  // twinkling draped star garland banner
+  {
+    const P0 = [16, 30] as const;
+    const C = [220, 126] as const;
+    const P1 = [424, 30] as const;
+    const pt = (t: number): { x: number; y: number } => ({
+      x: (1 - t) * (1 - t) * P0[0] + 2 * (1 - t) * t * C[0] + t * t * P1[0],
+      y: (1 - t) * (1 - t) * P0[1] + 2 * (1 - t) * t * C[1] + t * t * P1[1],
+    });
+    const keys = ['star-a', 'star-b', 'star-c'];
+    let stars = '';
+    for (let i = 0; i < 7; i++) {
+      const t = 0.08 + (i * 0.84) / 6;
+      const p = pt(t);
+      const drop = i % 2 === 0 ? 32 : 44;
+      const key = keys[i % 3]!;
+      const deg = (i - 3) * 5;
+      const outer = i % 2 === 0 ? 26 : 22;
+      const inner = outer * 0.46;
+      stars +=
+        stroke(`M${p.x} ${p.y}V${p.y + drop}`, c('string'), 1.5, 'stroke-opacity="0.8"') +
+        circle(p.x, p.y + drop, outer + 8, c(key, 'l', 26), 'fill-opacity="0.22"') +
+        at(
+          p.x,
+          p.y + drop,
+          path(starPath(outer, inner), c(key), outline(key, 1.2)) +
+            path(starPath(outer * 0.52, inner * 0.52), c(key, 'l', 34), 'fill-opacity="0.55"'),
+          deg,
+        );
+    }
+    let sparks = '';
+    for (let i = 0; i < 6; i++) {
+      const p = pt(0.15 + (i * 0.7) / 5);
+      const key = keys[(i + 1) % 3]!;
+      sparks += at(p.x, p.y + 18, twinkle(8.5, key)) + circle(p.x, p.y, 3.2, c(key));
+    }
+    out.push(
+      art({
+        id: 'party.garland-stars',
+        name: 'Twinkling star garland',
+        category: 'celebration',
+        tags: ['garland', 'stars', 'twinkle', 'banner', 'birthday', 'party', 'celebrate', 'sticker'],
+        w: 440,
+        h: 168,
+        slots: [['star-a', 'Gold stars', '#F4C95D'], ['star-b', 'Blush stars', '#EFA8BA'], ['star-c', 'Lavender stars', '#C7B8E6'], ['string', 'Cord', '#9A8892']],
+        markup:
+          stroke(`M${P0[0]} ${P0[1]}Q220 96 ${P1[0]} ${P1[1]}`, c('string'), 1.3, 'stroke-dasharray="2 7" stroke-opacity="0.6"') +
+          stroke(`M${P0[0]} ${P0[1]}Q${C[0]} ${C[1]} ${P1[0]} ${P1[1]}`, c('string'), 2.2) +
+          circle(P0[0], P0[1], 4.5, c('string')) +
+          circle(P1[0], P1[1], 4.5, c('string')) +
+          sparks +
+          stars,
       }),
     );
   }

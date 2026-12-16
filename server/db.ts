@@ -72,6 +72,14 @@ export class Db {
     }
   }
 
+  checkpoint(): void {
+    try {
+      this.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch {
+      /* ignore when the database is busy or already closing */
+    }
+  }
+
   close(): void {
     this.cache.clear();
     this.raw.close();

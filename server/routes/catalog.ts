@@ -49,6 +49,32 @@ export function installCatalog(router: Router): void {
     await ctx.send(200, app.content.catalogJson, 'application/json; charset=utf-8', { ETag: etag, 'Cache-Control': 'public, max-age=300' });
   });
 
+  router.get('/api/assets-batch', async (ctx) => {
+    const rawIds = (ctx.query('ids') ?? '').trim();
+    const unique = [...new Set(rawIds.split(',').map((s) => s.trim()).filter(Boolean))];
+    if (unique.length > 40) throw E.badRequest('Request at most 40 illustrations at a time.');
+    const owned = entitlementsOf(ctx);
+    const content = A(ctx).content;
+    const assets: Record<string, AssetFull> = {};
+    let allPublic = true;
+    for (const id of unique) {
+      if (!/^[a-z0-9.-]{1,60}$/.test(id)) continue;
+      const a = content.assets.get(id);
+      if (!a) continue;
+      if (a.tier !== 'free') allPublic = false;
+      if (canUse(a, owned)) assets[id] = a;
+    }
+    const body = JSON.stringify({ assets });
+    const etag = `"${sha256hex(body).slice(0, 20)}"`;
+    const cache = allPublic ? 'public, max-age=86400' : 'private, max-age=600';
+    if (ctx.header('if-none-match') === etag) {
+      ctx.res.writeHead(304, { ETag: etag, 'Cache-Control': cache });
+      ctx.res.end();
+      return;
+    }
+    await ctx.send(200, body, 'application/json; charset=utf-8', { ETag: etag, 'Cache-Control': cache });
+  });
+
   router.get('/api/assets/:id', async (ctx) => {
     const a = assetFor(ctx, ctx.params.id as string, entitlementsOf(ctx));
     const body = JSON.stringify(a);

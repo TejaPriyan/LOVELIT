@@ -54,7 +54,7 @@ describe('publishing a wish', () => {
     const pub = (await c.post(`/api/projects/${p.id}/publish`, {})).json;
     const r = await anonymous().get(`/api/public/${pub.publicId}`);
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.json).sort(), ['expiresAt', 'publicId', 'publishedAt', 'version', 'wish']);
+    assert.deepEqual(Object.keys(r.json).sort(), ['expiresAt', 'hasVoice', 'publicId', 'publishedAt', 'signatures', 'version', 'voiceUrl', 'wish']);
     assert.deepEqual(Object.keys(r.json.wish).sort(), ['assets', 'doc', 'media', 'title', 'v']);
     assert.equal(r.json.wish.title, 'Birthday');
     assert.equal(r.json.wish.doc.pages[0].objects[0].text, 'Happy birthday, Maya');

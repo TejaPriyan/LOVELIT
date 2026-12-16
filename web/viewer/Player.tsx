@@ -1,7 +1,7 @@
 // The player: how a finished wish is experienced. Letters open from a wax-sealed envelope; cards and
-// scrapbooks unwrap from a satin ribbon gift cover. Clicking opens the wish, starts the chosen music,
-// bursts cute hearts and blossoms, and plays every animation smoothly. Tapping anywhere on the wish
-// sends out sparkles, and pages turn smoothly by button, dots, arrow keys or swipe.
+// scrapbooks unwrap from a satin ribbon gift cover. Clicking opens the wish, starts the chosen music
+// and optional voice note, reveals any scratch-off metallic foil surprise, bursts cute hearts and
+// blossoms, and turns smoothly through pages and any group-signing wish wall.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { ENVELOPE_TIMING, ENVELOPE_TOTAL, PRESET_BY_ID, TURN_MS, envelopeState, pageRestTime } from '../../shared/anim.ts';
@@ -9,12 +9,14 @@ import { isColor, lighten } from '../../shared/color.ts';
 import { REST, type RenderContext } from '../../shared/render.ts';
 import type { EmbeddedAsset, Page, ProjectDoc } from '../../shared/types.ts';
 import { loadFontsFor } from '../lib/draw.ts';
-import { Icon } from '../lib/icons.tsx';
+import { Icon, type IconName } from '../lib/icons.tsx';
 import { playChime, playTapSparkle, startSoundscape, type SoundHandle } from '../lib/sound.ts';
+import type { SignatureItem, SignatureSticker } from '../lib/types.ts';
 import { useElementSize, useEventListener, useReducedMotion } from '../lib/use.ts';
 import { describeEnvelope, describePage } from './describe.ts';
 import { FxCanvas, type BurstEvent } from './FxCanvas.tsx';
 import { Scene, type SceneState } from './Scene.tsx';
+import { ScratchCover } from './ScratchCover.tsx';
 
 export interface PlayerProps {
   doc: ProjectDoc;
@@ -22,6 +24,12 @@ export interface PlayerProps {
   media: RenderContext['media'];
   /** keeps the drawing ids of this player apart from any other on the screen */
   prefix: string;
+  /** optional recorded voice note URL played on open and toggleable in controls */
+  voiceUrl?: string | null;
+  /** optional friend signatures displayed as a warm final stationery spread */
+  signatures?: SignatureItem[];
+  /** optional callback notified whenever the active real page index changes */
+  onPageChange?: (pageIndex: number) => void;
   /** more controls, placed at the end of the bar under the page */
   extra?: ReactNode;
 }
@@ -39,6 +47,16 @@ interface Motion {
 }
 
 const GIFT_UNWRAP_MS = 820;
+
+const STICKER_ICON: Record<SignatureSticker, IconName> = {
+  heart: 'heart',
+  flower: 'sprig',
+  star: 'star',
+  party: 'gift',
+  sparkle: 'sparkle',
+};
+
+const NOTE_TILTS = [-2.1, 1.7, -1.2, 2.2, -1.6, 1.2];
 
 function motionOf(page: Page): Motion {
   const ambientObjects = page.objects.some((o) => !o.hidden && o.anim && PRESET_BY_ID[o.anim.preset]?.kind === 'ambient');
@@ -137,7 +155,49 @@ function GiftCover({ doc, opening, onOpen }: { doc: ProjectDoc; opening: boolean
   );
 }
 
-export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
+function WishWall({ doc, signatures }: { doc: ProjectDoc; signatures: SignatureItem[] }) {
+  const pal = useMemo(() => giftPaletteOf(doc), [doc]);
+  const recipient = doc.recipient.trim();
+  const heading = recipient ? `Signed for ${recipient}` : 'Signed by everyone';
+  const countLabel = `${signatures.length} ${signatures.length === 1 ? 'note' : 'notes'} of warmth`;
+  const style = {
+    '--wall-paper': pal.paper,
+    '--wall-paper-soft': pal.paperSoft,
+    '--wall-accent': pal.ribbon,
+  } as CSSProperties;
+
+  return (
+    <section className="wish-wall" style={style} aria-label={`Signed by everyone. ${countLabel}.`}>
+      <div className="wish-wall-frame" aria-hidden="true" />
+      <header className="wish-wall-head">
+        <span className="wish-wall-eyebrow">Signed by everyone</span>
+        <h2 className="wish-wall-title">{heading}</h2>
+        <p className="wish-wall-sub">{countLabel}</p>
+      </header>
+      <div className="wish-wall-grid">
+        {signatures.map((sig, i) => {
+          const tilt = NOTE_TILTS[i % NOTE_TILTS.length] ?? 0;
+          const icon = STICKER_ICON[sig.sticker] ?? 'heart';
+          return (
+            <article
+              key={sig.id}
+              className={`wish-note wish-note-tone-${i % 5}`}
+              style={{ '--note-tilt': `${tilt}deg` } as CSSProperties}
+            >
+              <span className={`wish-note-sticker sticker-${sig.sticker}`} aria-hidden="true">
+                <Icon name={icon} size={15} strokeWidth={1.8} />
+              </span>
+              <p className="wish-note-msg">{sig.message}</p>
+              <footer className="wish-note-author">- {sig.signerName}</footer>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function Player({ doc, assets, media, prefix, voiceUrl = null, signatures, onPageChange, extra }: PlayerProps) {
   const reduced = useReducedMotion();
   const envelopeReady = doc.mode === 'letter' && Boolean(assets[doc.letter.envelope]?.layers);
   const openKind: 'envelope' | 'gift' = envelopeReady ? 'envelope' : 'gift';
@@ -150,10 +210,14 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
   const [fontsReady, setFontsReady] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [musicOn, setMusicOn] = useState(false);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+  const [scratchRevealed, setScratchRevealed] = useState(false);
   const [burst, setBurst] = useState<BurstEvent | null>(null);
   const burstSeq = useRef(0);
   const soundHandle = useRef<SoundHandle | null>(null);
+  const voiceRef = useRef<HTMLAudioElement | null>(null);
   const soundId = doc.sound ?? 'none';
+  const scratch = doc.scratch?.enabled ? doc.scratch : null;
   /** the page's own clock, and the envelope or page turn that is playing: two loops that must not cancel each other */
   const clockRaf = useRef(0);
   const animRaf = useRef(0);
@@ -168,9 +232,24 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
   };
 
   const pages = doc.pages;
-  const current = pages[Math.min(page, pages.length - 1)] as Page;
+  const sigs = signatures ?? [];
+  const hasWall = sigs.length > 0;
+  const wallIndex = pages.length;
+  const totalPages = pages.length + (hasWall ? 1 : 0);
+  const onWall = hasWall && page === wallIndex;
+  const realPageIndex = Math.min(page, pages.length - 1);
+  const current = pages[realPageIndex] as Page;
   const motion = useMemo(() => motionOf(current), [current]);
   const stage = fit(area.w, area.h, doc.width / doc.height);
+  const scratchPending = phase === 'reading' && page === 0 && Boolean(scratch) && !scratchRevealed;
+
+  useEffect(() => {
+    onPageChange?.(realPageIndex);
+  }, [realPageIndex, onPageChange]);
+
+  useEffect(() => {
+    setScratchRevealed(false);
+  }, [doc]);
 
   const emitBurst = (nx: number, ny: number, kind: BurstEvent['kind']) => {
     if (reduced) return;
@@ -195,6 +274,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
       window.clearTimeout(giftTimer.current);
       soundHandle.current?.stop();
       soundHandle.current = null;
+      voiceRef.current?.pause();
     },
     [],
   );
@@ -211,6 +291,19 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
     }
   };
 
+  const toggleVoice = () => {
+    const audio = voiceRef.current;
+    if (!audio || !voiceUrl) return;
+    if (voicePlaying) {
+      audio.pause();
+    } else {
+      if (audio.ended || (Number.isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.1)) {
+        audio.currentTime = 0;
+      }
+      void audio.play().catch(() => {});
+    }
+  };
+
   useEffect(() => {
     let alive = true;
     void loadFontsFor(doc, 3000).then(() => alive && setFontsReady(true));
@@ -222,7 +315,11 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
   const [fxStartOffset, setFxStartOffset] = useState(0);
   // ---- the page's own clock: entrances + ambient object motion (continuous FX runs independently on FxCanvas at 60fps) ----
   useEffect(() => {
-    if (phase !== 'reading' || turn !== null || !fontsReady) return;
+    if (phase !== 'reading' || turn !== null || !fontsReady || onWall) return;
+    if (scratchPending) {
+      setT(REST);
+      return;
+    }
     if (reduced || !motion.animated) {
       setT(REST);
       return;
@@ -252,7 +349,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
     clockRaf.current = requestAnimationFrame(step);
     return stopClock;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, page, turn === null, reduced, run, motion, fontsReady]);
+  }, [phase, page, turn === null, reduced, run, motion, fontsReady, onWall, scratchPending]);
 
   // ---- announce a new page to screen readers (not the first one: the person has just arrived) ----
   const first = useRef(true);
@@ -261,8 +358,15 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
       first.current = false;
       return;
     }
-    if (phase === 'reading') setAnnounce(describePage(doc, page));
-  }, [page, phase, doc]);
+    if (phase !== 'reading') return;
+    if (onWall) {
+      setAnnounce(`Signed by everyone. ${sigs.length} ${sigs.length === 1 ? 'note' : 'notes'} from friends.`);
+    } else if (scratchPending) {
+      setAnnounce(scratch?.label.trim() || 'Scratch to reveal your surprise.');
+    } else {
+      setAnnounce(describePage(doc, page));
+    }
+  }, [page, phase, doc, onWall, sigs.length, scratchPending, scratch]);
 
   // ---- opening the envelope or unwrapping the gift cover ----
   const finishOpening = () => {
@@ -272,8 +376,12 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
     // Letters already revealed page 1 during the envelope rise; cards/scrapbooks play page 1 entrances fresh from t = 0
     arrivedDone.current = openKind === 'envelope';
     setPhase('reading');
-    setAnnounce(describePage(doc, 0));
-    emitBurst(0.5, 0.38, 'celebrate');
+    if (scratch && !scratchRevealed) {
+      setAnnounce(scratch.label.trim() || 'Scratch to reveal your surprise.');
+    } else {
+      setAnnounce(describePage(doc, 0));
+      emitBurst(0.5, 0.38, 'celebrate');
+    }
   };
 
   const open = (nx = 0.5, ny = 0.5) => {
@@ -285,6 +393,11 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
       soundHandle.current?.stop();
       soundHandle.current = startSoundscape(soundId);
       if (soundHandle.current) setMusicOn(true);
+    }
+    if (voiceUrl && voiceRef.current) {
+      const audio = voiceRef.current;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
     }
     emitBurst(nx, ny, 'unwrap');
     if (reduced) {
@@ -324,15 +437,18 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
   // ---- turning pages ----
   const go = (n: number) => {
     if (turn !== null || phase !== 'reading') return;
-    const target = Math.max(0, Math.min(pages.length - 1, n));
+    const target = Math.max(0, Math.min(totalPages - 1, n));
     if (target === page) return;
     stopClock();
     stopAnim();
     playTapSparkle();
     const forward = target > page;
     arrivedDone.current = !forward;
-    if (reduced) {
+    // The group signing wish wall is a virtual slide outside doc.pages, so switch to/from it cleanly without SVG page-turn
+    if (reduced || target === wallIndex || page === wallIndex) {
       setPage(target);
+      setT(forward ? 0 : REST);
+      if (forward && target === totalPages - 1) emitBurst(0.5, 0.36, 'celebrate');
       return;
     }
     const top = forward ? page : target;
@@ -345,7 +461,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
         setPage(target);
         setT(forward ? 0 : REST);
         setTurn(null);
-        if (forward && target === pages.length - 1) emitBurst(0.5, 0.36, 'celebrate');
+        if (forward && target === totalPages - 1) emitBurst(0.5, 0.36, 'celebrate');
         return;
       }
       setTurn({ top, under, p: forward ? k : 1 - k });
@@ -361,7 +477,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
     if (e.key === 'ArrowRight' || e.key === 'PageDown') go(page + 1);
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(page - 1);
     else if (e.key === 'Home') go(0);
-    else if (e.key === 'End') go(pages.length - 1);
+    else if (e.key === 'End') go(totalPages - 1);
     else return;
     e.preventDefault();
   });
@@ -375,7 +491,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
   const up = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = swipe.current;
     swipe.current = null;
-    if (!s || phase !== 'reading' || turn !== null) return;
+    if (!s || phase !== 'reading' || turn !== null || scratchPending) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -399,15 +515,27 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
         })()
       : turn
         ? { kind: 'turn', top: turn.top, under: turn.under, p: turn.p, transition: doc.transition }
-        : { kind: 'page', page, t };
+        : { kind: 'page', page: realPageIndex, t };
 
-  const label = phase === 'reading' ? describePage(doc, page) : openKind === 'envelope' ? describeEnvelope(doc) : `${doc.title || 'A wish for you'}, wrapped and ready to open`;
+  const label = phase === 'reading' ? (onWall ? 'Signed by everyone' : describePage(doc, realPageIndex)) : openKind === 'envelope' ? describeEnvelope(doc) : `${doc.title || 'A wish for you'}, wrapped and ready to open`;
   const labels = turn ? { top: describePage(doc, turn.top), under: describePage(doc, turn.under) } : undefined;
-  const multi = pages.length > 1;
+  const multi = totalPages > 1;
   const showGiftCover = openKind === 'gift' && phase !== 'reading';
+  const scratchCornerRadius = stage ? Math.round((pages[0]?.cornerRadius ?? 0) * (stage.w / doc.width)) : 0;
 
   return (
     <div className="player" data-phase={phase} data-open-kind={openKind}>
+      {voiceUrl ? (
+        <audio
+          ref={voiceRef}
+          src={voiceUrl}
+          preload="metadata"
+          onPlay={() => setVoicePlaying(true)}
+          onPause={() => setVoicePlaying(false)}
+          onEnded={() => setVoicePlaying(false)}
+        />
+      ) : null}
+
       <div className="player-area">
         <div className="player-fit" ref={areaRef}>
           {stage && fontsReady ? (
@@ -433,6 +561,11 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
                   <GiftCover doc={doc} opening={phase === 'opening'} onOpen={(nx, ny) => open(nx, ny)} />
                   {!reduced ? <FxCanvas docWidth={doc.width} docHeight={doc.height} startOffsetMs={0} runKey={run} drawPageFx={false} burst={burst} /> : null}
                 </div>
+              ) : onWall && phase === 'reading' ? (
+                <div className="scene">
+                  <WishWall doc={doc} signatures={sigs} />
+                  {!reduced ? <FxCanvas docWidth={doc.width} docHeight={doc.height} startOffsetMs={0} runKey={run * 100 + page} drawPageFx={false} burst={burst} /> : null}
+                </div>
               ) : (
                 <>
                   <Scene
@@ -443,8 +576,25 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
                     prefix={prefix}
                     label={label}
                     {...(labels ? { labels } : {})}
-                    liveFx={{ startOffsetMs: fxStartOffset, runKey: run * 100 + page, paused: reduced, burst }}
+                    liveFx={{ startOffsetMs: fxStartOffset, runKey: run * 100 + realPageIndex, paused: reduced, burst }}
                   />
+                  {scratchPending && scratch ? (
+                    <ScratchCover
+                      foil={scratch.foil}
+                      label={scratch.label}
+                      width={stage.w}
+                      height={stage.h}
+                      cornerRadius={scratchCornerRadius}
+                      reducedMotion={reduced}
+                      onRevealStart={() => emitBurst(0.5, 0.45, 'celebrate')}
+                      onRevealed={() => {
+                        setScratchRevealed(true);
+                        arrivedDone.current = false;
+                        setRun((n) => n + 1);
+                        setAnnounce(describePage(doc, 0));
+                      }}
+                    />
+                  ) : null}
                   {phase === 'sealed' && openKind === 'envelope' ? (
                     <span className="envelope-tap-pill" aria-hidden="true">
                       <Icon name="sparkle" size={14} /> Tap the seal to open
@@ -459,10 +609,14 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
         </div>
       </div>
 
-      {phase === 'reading' && multi && current.caption.trim() ? <p className="player-caption">{current.caption}</p> : null}
+      {phase === 'reading' && !onWall && multi && current.caption.trim() ? <p className="player-caption">{current.caption}</p> : null}
       {phase === 'reading' && !reduced ? (
         <p className="player-tip" aria-hidden="true">
-          {multi ? 'Tap anywhere for sparkles · Use arrows or swipe to turn pages' : 'Tap anywhere on the wish for sparkles'}
+          {scratchPending
+            ? 'Rub the metallic foil to reveal your surprise'
+            : multi
+              ? 'Tap anywhere for sparkles · Use arrows or swipe to turn pages'
+              : 'Tap anywhere on the wish for sparkles'}
         </p>
       ) : null}
 
@@ -490,26 +644,36 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
                       key={pg.id}
                       type="button"
                       className={i === page ? 'player-dot is-active' : 'player-dot'}
-                      aria-label={`Page ${i + 1} of ${pages.length}`}
+                      aria-label={`Page ${i + 1} of ${totalPages}`}
                       aria-current={i === page ? 'page' : undefined}
                       onClick={() => go(i)}
                     />
                   ))}
+                  {hasWall ? (
+                    <button
+                      key="wish-wall"
+                      type="button"
+                      className={onWall ? 'player-dot is-active is-wall-dot' : 'player-dot is-wall-dot'}
+                      aria-label={`Signed by everyone, page ${totalPages} of ${totalPages}`}
+                      aria-current={onWall ? 'page' : undefined}
+                      onClick={() => go(wallIndex)}
+                    />
+                  ) : null}
                 </div>
                 <span className="player-count" aria-hidden="true">
-                  {page + 1} / {pages.length}
+                  {page + 1} / {totalPages}
                 </span>
-                <button type="button" className="icon-button" aria-label="Next page" aria-disabled={page >= pages.length - 1 || turn !== null} onClick={() => go(page + 1)}>
+                <button type="button" className="icon-button" aria-label="Next page" aria-disabled={page >= totalPages - 1 || turn !== null} onClick={() => go(page + 1)}>
                   <Icon name="right" />
                 </button>
               </div>
             ) : null}
-            {multi && page < pages.length - 1 ? (
+            {multi && page < totalPages - 1 ? (
               <button type="button" className="btn btn-primary btn-small" disabled={turn !== null} onClick={() => go(page + 1)}>
-                Next page <Icon name="right" size={16} />
+                {hasWall && page === pages.length - 1 ? 'Signed by everyone' : 'Next page'} <Icon name="right" size={16} />
               </button>
             ) : null}
-            {!reduced ? (
+            {!reduced && !scratchPending ? (
               <button
                 type="button"
                 className="btn btn-quiet btn-small"
@@ -521,7 +685,7 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
                 <Icon name="sparkle" size={16} /> Send sparkles
               </button>
             ) : null}
-            {motion.animated && !reduced ? (
+            {!onWall && !scratchPending && motion.animated && !reduced ? (
               <button
                 type="button"
                 className="btn btn-quiet btn-small"
@@ -532,6 +696,16 @@ export function Player({ doc, assets, media, prefix, extra }: PlayerProps) {
                 }}
               >
                 <Icon name="refresh" size={16} /> Replay
+              </button>
+            ) : null}
+            {voiceUrl ? (
+              <button
+                type="button"
+                className={voicePlaying ? 'btn btn-quiet btn-small player-voice-btn is-playing' : 'btn btn-quiet btn-small player-voice-btn'}
+                aria-pressed={voicePlaying}
+                onClick={toggleVoice}
+              >
+                <Icon name={voicePlaying ? 'pause' : 'play'} size={16} /> {voicePlaying ? 'Pause voice' : 'Play voice'}
               </button>
             ) : null}
             {soundId !== 'none' ? (

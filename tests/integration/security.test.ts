@@ -240,6 +240,7 @@ describe('who may call what, checked against the real route table', () => {
   test('the only places that take a request without a session are the ones that must', () => {
     const open = table().filter((r) => !r.opts.auth).map(label).sort();
     assert.deepEqual(open, [
+      'GET /api/assets-batch',
       'GET /api/assets/:id',
       'GET /api/assets/:id/download.svg',
       'GET /api/catalog',
@@ -250,8 +251,10 @@ describe('who may call what, checked against the real route table', () => {
       'GET /api/session',
       'GET /api/shop/products',
       'GET /api/shop/products/:id',
+      'GET /api/sign/:signToken',
       'GET /api/templates/:id',
       'GET /m/:publicId/:mediaId',
+      'GET /v/:publicId',
       'GET /w/:publicId',
       'GET /w/:publicId/preview.jpg',
       'POST /api/auth/login',

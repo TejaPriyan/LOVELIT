@@ -76,6 +76,24 @@ export interface MediaItem {
 
 export type ReactionKind = 'heart' | 'smile' | 'tears' | 'keepsake';
 
+export type SignatureSticker = 'heart' | 'flower' | 'star' | 'party' | 'sparkle';
+
+export interface SignatureItem {
+  id: string;
+  signerName: string;
+  sticker: SignatureSticker;
+  message: string;
+  createdAt: number;
+}
+
+export interface SignCardPayload {
+  title: string;
+  recipient: string;
+  sender: string;
+  occasion: string;
+  signatures: SignatureItem[];
+}
+
 export interface PublicationReply {
   id: string;
   senderName: string;
@@ -99,6 +117,10 @@ export interface Publication {
   hasPasscode: boolean;
   passcodeHint: string;
   replyCount: number;
+  allowSigning: boolean;
+  signToken: string | null;
+  signUrl: string | null;
+  signatureCount: number;
   unpublishedAt: number | null;
   revokedAt: number | null;
   revokedReason: string | null;
@@ -114,6 +136,9 @@ export interface PublishedWishPayload {
   publishedAt: number;
   expiresAt: number | null;
   locked?: undefined;
+  hasVoice?: boolean;
+  voiceUrl?: string | null;
+  signatures?: SignatureItem[];
   wish: {
     v: 1;
     title: string;

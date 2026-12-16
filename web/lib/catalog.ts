@@ -4,7 +4,6 @@
 import { useEffect } from 'react';
 import type { AssetMeta, EmbeddedAsset, TemplateMeta } from '../../shared/types.ts';
 import { api, isApiError } from './api.ts';
-import { sessionStore } from './session.ts';
 import { createStore } from './store.ts';
 import type { CatalogPayload } from './types.ts';
 
@@ -59,6 +58,20 @@ export function addDrawings(assets: Record<string, EmbeddedAsset>): void {
   drawingsStore.set((d) => ({ ...d, ...assets }));
 }
 
+const BATCH_LIMIT = 40;
+
+function toEmbedded(a: EmbeddedAsset): EmbeddedAsset {
+  return {
+    id: a.id,
+    w: a.w,
+    h: a.h,
+    kind: a.kind,
+    slots: a.slots,
+    ...(a.markup !== undefined ? { markup: a.markup } : {}),
+    ...(a.layers ? { layers: a.layers } : {}),
+  };
+}
+
 /**
  * Make sure the drawings for these ids are loaded. Free drawings are public; a premium one comes back
  * only for a person who owns its pack, and is otherwise recorded as locked.
@@ -66,7 +79,7 @@ export function addDrawings(assets: Record<string, EmbeddedAsset>): void {
 export async function loadDrawings(ids: string[]): Promise<void> {
   const have = drawingsStore.get();
   const locked = lockedStore.get();
-  const want = [...new Set(ids)].filter((id) => !have[id] && !(id in locked));
+  const want = [...new Set(ids)].filter((id) => !have[id] && !(id in locked)).sort();
   if (want.length === 0) return;
   const key = want.join(',');
   const running = inFlight.get(key);
@@ -77,21 +90,31 @@ export async function loadDrawings(ids: string[]): Promise<void> {
     const one = async (id: string) => {
       try {
         const a = await api.get<EmbeddedAsset>(`/api/assets/${encodeURIComponent(id)}`);
-        found[id] = { id: a.id, w: a.w, h: a.h, kind: a.kind, slots: a.slots, ...(a.markup !== undefined ? { markup: a.markup } : {}), ...(a.layers ? { layers: a.layers } : {}) };
+        found[id] = toEmbedded(a);
       } catch (e) {
         if (isApiError(e) && e.status === 402) lockedNow[id] = typeof e.extra.collection === 'string' ? e.extra.collection : null;
         else if (!isApiError(e) || e.status !== 404) throw e;
       }
     };
-    if (want.length > 8 && sessionStore.get().user) {
-      for (let i = 0; i < want.length; i += 100) {
-        const part = want.slice(i, i + 100);
-        const r = await api.post<{ assets: Record<string, EmbeddedAsset>; locked: { id: string; collection: string | null }[] }>('/api/assets/bundle', { ids: part });
-        for (const [id, a] of Object.entries(r.assets)) found[id] = { id: a.id, w: a.w, h: a.h, kind: a.kind, slots: a.slots, ...(a.markup !== undefined ? { markup: a.markup } : {}), ...(a.layers ? { layers: a.layers } : {}) };
-        for (const l of r.locked) lockedNow[l.id] = l.collection;
+    if (want.length >= 2) {
+      for (let i = 0; i < want.length; i += BATCH_LIMIT) {
+        const part = want.slice(i, i + BATCH_LIMIT);
+        try {
+          const r = await api.get<{ assets: Record<string, EmbeddedAsset> }>(`/api/assets-batch?ids=${part.map(encodeURIComponent).join(',')}`);
+          const returned = r.assets ?? {};
+          for (const [id, a] of Object.entries(returned)) found[id] = toEmbedded(a);
+          const catalog = catalogStore.get().assetById;
+          for (const id of part) {
+            if (id in found) continue;
+            const meta = catalog.get(id);
+            if (meta && meta.tier === 'premium') lockedNow[id] = meta.collection;
+          }
+        } catch {
+          await Promise.all(part.map(one));
+        }
       }
     } else {
-      await Promise.all(want.map(one));
+      await one(want[0]!);
     }
     if (Object.keys(found).length) drawingsStore.set((d) => ({ ...d, ...found }));
     if (Object.keys(lockedNow).length) lockedStore.set((l) => ({ ...l, ...lockedNow }));

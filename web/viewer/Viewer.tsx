@@ -4,11 +4,15 @@
 // and never shows what was behind it.
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import type { RenderContext } from '../../shared/render.ts';
+import type { EmbeddedAsset, ProjectDoc } from '../../shared/types.ts';
 import { api, isApiError, messageOf } from '../lib/api.ts';
 import { Modal } from '../lib/dialog.tsx';
-import { Icon } from '../lib/icons.tsx';
+import { ExportError, canvasToBlob, downloadBlob, fileSlug, matteOf, renderToCanvas } from '../lib/export.ts';
+import { Icon, type IconName } from '../lib/icons.tsx';
+import { buildJpegPdf, type PdfJpegPage } from '../lib/pdf.ts';
 import { Link } from '../lib/router.tsx';
-import { playChime } from '../lib/sound.ts';
+import { playChime, playTapSparkle } from '../lib/sound.ts';
 import { toast } from '../lib/toast.tsx';
 import type { LockedCountdownPayload, LockedPasscodePayload, PublicWishResponse, PublishedWishPayload, ReactionKind } from '../lib/types.ts';
 import { useDocumentTitle } from '../lib/use.ts';
@@ -29,11 +33,11 @@ const GONE_TITLE: Record<string, string> = {
   expired: 'This wish has expired',
 };
 
-const REACTIONS: { id: ReactionKind; label: string }[] = [
-  { id: 'heart', label: 'Touched my heart' },
-  { id: 'smile', label: 'Made me smile' },
-  { id: 'tears', label: 'Teared up' },
-  { id: 'keepsake', label: 'Kept forever' },
+const REACTIONS: { id: ReactionKind; label: string; icon: IconName; toastText: string }[] = [
+  { id: 'heart', label: 'Touched my heart', icon: 'heart', toastText: 'Your heartfelt thank-you was sent to the maker.' },
+  { id: 'smile', label: 'Made me smile', icon: 'sparkle', toastText: 'Your joyful thank-you note was sent to the maker.' },
+  { id: 'tears', label: 'Teared up', icon: 'drop', toastText: 'Your warm thank-you note was sent to the maker.' },
+  { id: 'keepsake', label: 'Kept forever', icon: 'gift', toastText: 'Sent! They will love knowing you are keeping this forever.' },
 ];
 
 function Frame({ children, showMake = true }: { children: ReactNode; showMake?: boolean }) {
@@ -174,6 +178,127 @@ function PasscodeGate({ payload, onUnlocked }: { payload: LockedPasscodePayload;
   );
 }
 
+function KeepsakeDialog({
+  doc,
+  assets,
+  media,
+  pageIndex,
+  onClose,
+}: {
+  doc: ProjectDoc;
+  assets: Record<string, EmbeddedAsset>;
+  media: RenderContext['media'];
+  pageIndex: number;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState<'png' | 'pdf' | null>(null);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const safeIndex = Math.max(0, Math.min(doc.pages.length - 1, pageIndex));
+  const slug = fileSlug(doc.title || 'lovelit-wish');
+
+  const downloadPng = async () => {
+    if (busy) return;
+    setBusy('png');
+    setError(null);
+    setStatus('Preparing your picture...');
+    try {
+      const size = { w: doc.width, h: doc.height };
+      const { canvas } = await renderToCanvas({ doc, assets, media }, { kind: 'page', page: safeIndex }, { size });
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const name = doc.pages.length > 1 ? `${slug}-page-${safeIndex + 1}.png` : `${slug}.png`;
+      downloadBlob(blob, name);
+      playChime([523.25, 659.25, 783.99]);
+      toast.success('Keepsake PNG downloaded.');
+      onClose();
+    } catch (err) {
+      setError(err instanceof ExportError ? err.message : 'Could not prepare the picture. Try again in a moment.');
+    } finally {
+      setBusy(null);
+      setStatus('');
+    }
+  };
+
+  const downloadPdf = async () => {
+    if (busy) return;
+    setBusy('pdf');
+    setError(null);
+    try {
+      const input = { doc, assets, media };
+      const size = { w: doc.width, h: doc.height };
+      const pdfPages: PdfJpegPage[] = [];
+      for (let i = 0; i < doc.pages.length; i++) {
+        const pg = doc.pages[i];
+        if (!pg) continue;
+        setStatus(doc.pages.length > 1 ? `Preparing page ${i + 1} of ${doc.pages.length}...` : 'Preparing printable booklet...');
+        const { canvas } = await renderToCanvas(input, { kind: 'page', page: i }, { size, matte: matteOf(pg.bg) });
+        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+        pdfPages.push({
+          jpeg: new Uint8Array(await blob.arrayBuffer()),
+          widthPx: canvas.width,
+          heightPx: canvas.height,
+        });
+      }
+      setStatus('Building PDF booklet...');
+      const bytes = buildJpegPdf(pdfPages);
+      downloadBlob(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' }), `${slug}-keepsake.pdf`);
+      playChime([523.25, 659.25, 783.99, 1046.5]);
+      toast.success('Printable PDF booklet downloaded.');
+      onClose();
+    } catch (err) {
+      setError(err instanceof ExportError ? err.message : 'Could not build the printable booklet. Try again in a moment.');
+    } finally {
+      setBusy(null);
+      setStatus('');
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title="Save keepsake" size="sm" description="Download a crisp copy of this wish to save or print.">
+      <div className="keepsake-dialog">
+        <button type="button" className="keepsake-option" disabled={busy !== null} onClick={() => void downloadPng()}>
+          <span className="keepsake-option-icon" aria-hidden="true">
+            <Icon name="image" size={22} />
+          </span>
+          <span className="keepsake-option-body">
+            <strong>Download page as PNG</strong>
+            <span>{doc.pages.length > 1 ? `Saves page ${safeIndex + 1} in sharp full resolution.` : 'Sharp full-resolution image to keep or share.'}</span>
+          </span>
+        </button>
+
+        <button type="button" className="keepsake-option" disabled={busy !== null} onClick={() => void downloadPdf()}>
+          <span className="keepsake-option-icon" aria-hidden="true">
+            <Icon name="pages" size={22} />
+          </span>
+          <span className="keepsake-option-body">
+            <strong>Download printable PDF booklet</strong>
+            <span>{doc.pages.length > 1 ? `All ${doc.pages.length} pages gathered in one print-ready PDF.` : 'Print-ready PDF keepsake of this wish.'}</span>
+          </span>
+        </button>
+
+        {status ? (
+          <p className="keepsake-status" role="status">
+            <span className="spinner" aria-hidden="true" /> {status}
+          </p>
+        ) : null}
+
+        {error ? (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <div className="keepsake-foot">
+          <button type="button" className="btn btn-quiet btn-small" onClick={onClose} disabled={busy !== null}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function ReplyDialog({ publicId, onClose, onSent }: { publicId: string; onClose: () => void; onSent: () => void }) {
   const [name, setName] = useState('');
   const [reaction, setReaction] = useState<ReactionKind>('heart');
@@ -192,8 +317,9 @@ function ReplyDialog({ publicId, onClose, onSent }: { publicId: string; onClose:
         reaction,
         message: message.trim(),
       });
+      const chosen = REACTIONS.find((r) => r.id === reaction);
       playChime([587.33, 739.99, 880, 1174.66]);
-      toast.success('Your note was sent back to the maker.');
+      toast.success(chosen?.toastText ?? 'Your note was sent back to the maker.');
       onSent();
       onClose();
     } catch (err) {
@@ -210,8 +336,17 @@ function ReplyDialog({ publicId, onClose, onSent }: { publicId: string; onClose:
           <span className="field-label">How it felt</span>
           <div className="chip-row" role="group" aria-label="Reaction">
             {REACTIONS.map((r) => (
-              <button key={r.id} type="button" className="chip" aria-pressed={reaction === r.id} onClick={() => setReaction(r.id)}>
-                {r.label}
+              <button
+                key={r.id}
+                type="button"
+                className="chip reaction-chip"
+                aria-pressed={reaction === r.id}
+                onClick={() => {
+                  setReaction(r.id);
+                  playTapSparkle();
+                }}
+              >
+                <Icon name={r.icon} size={15} className="reaction-chip-icon" /> {r.label}
               </button>
             ))}
           </div>
@@ -246,7 +381,13 @@ export default function Viewer({ publicId }: { publicId: string }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [replyOpen, setReplyOpen] = useState(false);
+  const [keepsakeOpen, setKeepsakeOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
   const [replied, setReplied] = useState(false);
+
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [publicId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -297,12 +438,29 @@ export default function Viewer({ publicId }: { publicId: string }) {
           assets={wish.wish.assets}
           media={media}
           prefix="wish"
+          voiceUrl={wish.voiceUrl ?? null}
+          signatures={wish.signatures ?? []}
+          onPageChange={setCurrentPage}
           extra={
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => setReplyOpen(true)}>
-              <Icon name="heart" size={16} /> {replied ? 'Send another note' : 'Send a thank-you note'}
-            </button>
+            <div className="viewer-extra-actions">
+              <button type="button" className="btn btn-quiet btn-small" onClick={() => setKeepsakeOpen(true)}>
+                <Icon name="download" size={16} /> Save keepsake
+              </button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setReplyOpen(true)}>
+                <Icon name="heart" size={16} /> {replied ? 'Send another note' : 'Send a thank-you note'}
+              </button>
+            </div>
           }
         />
+        {keepsakeOpen ? (
+          <KeepsakeDialog
+            doc={wish.wish.doc}
+            assets={wish.wish.assets}
+            media={media}
+            pageIndex={currentPage}
+            onClose={() => setKeepsakeOpen(false)}
+          />
+        ) : null}
         {replyOpen ? <ReplyDialog publicId={wish.publicId} onClose={() => setReplyOpen(false)} onSent={() => setReplied(true)} /> : null}
       </Frame>
     );

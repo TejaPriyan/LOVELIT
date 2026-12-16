@@ -23,7 +23,7 @@ export default function Shop() {
           <p className="lede">Every illustration, envelope, animation pack and template in LOVELIT is unlocked for everyone with no payment needed.</p>
         </header>
         <div className="state">
-          <h2>All 115 illustrations and all templates are ready to use</h2>
+          <h2>All 123 illustrations and all templates are ready to use</h2>
           <p>Start with Quick make to auto-design a gift in seconds, or open the studio for full creative control.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center' }}>
             <Link to="/quick" className="btn btn-primary btn-large">

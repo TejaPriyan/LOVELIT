@@ -10,7 +10,7 @@ import { OCCASION_BY_ID } from './occasions.ts';
 import { hashSeed } from './random.ts';
 import { defaultBorder, defaultLetter, newAssetObject, newImageObject, newShapeObject, newTextObject } from './scene.ts';
 import { approxMeasure, layoutText } from './textlayout.ts';
-import type { Background, Border, ImageFilter, ImageFrame, LetterSettings, Mode, Obj, OccasionId, Page, ProjectDoc, SoundscapeId, TextObj } from './types.ts';
+import type { Background, Border, ImageFilter, ImageFrame, LetterSettings, Mode, Obj, OccasionId, Page, ProjectDoc, ScratchReveal, SoundscapeId, TextObj } from './types.ts';
 
 export type AutoThemeId = 'blush-garden' | 'botanical-sage' | 'golden-hour' | 'starlit-lavender' | 'warm-parchment' | 'celebration-bloom';
 
@@ -338,6 +338,11 @@ export interface AutoWishInput {
   fxPreset?: string;
   animationStyle?: AutoAnimStyle;
   palette?: AutoPaletteOverride | null;
+  envelope?: string;
+  seal?: LetterSettings['seal'];
+  sealColor?: string;
+  scratch?: ScratchReveal;
+  voiceId?: string | null;
 }
 
 /** Aspect-preserving size helper using real illustration dimensions (fallback square). */
@@ -781,13 +786,23 @@ export function buildAutoWish(input: AutoWishInput): ProjectDoc {
     pages,
     letter: {
       ...defaultLetter(),
-      envelope: baseTheme.envelope,
-      seal: baseTheme.seal,
-      sealColor: pal ? pal.accent : baseTheme.sealColor,
+      envelope: input.envelope || baseTheme.envelope,
+      seal: input.seal ?? baseTheme.seal,
+      sealColor: input.sealColor ?? (pal ? pal.accent : baseTheme.sealColor),
       label: (recipient ? `For ${recipient}` : 'For you').slice(0, 80),
     },
     transition: 'page-turn',
     sound: input.sound ?? baseTheme.defaultSound,
+    ...(input.scratch?.enabled
+      ? {
+          scratch: {
+            enabled: true,
+            foil: input.scratch.foil,
+            label: (input.scratch.label.trim() || 'Scratch to reveal your surprise').slice(0, 80),
+          },
+        }
+      : {}),
+    ...(input.voiceId ? { voiceId: input.voiceId } : {}),
   };
 }
 
@@ -800,6 +815,11 @@ export interface TemplatePersonalizeInput {
   photoFilter?: ImageFilter;
   sound?: SoundscapeId;
   fxPreset?: string;
+  envelope?: string;
+  seal?: LetterSettings['seal'];
+  sealColor?: string;
+  scratch?: ScratchReveal;
+  voiceId?: string | null;
 }
 
 const SALUTATION_RE = /^(dear\s+[^,\n]+|my\s+(dearest|love)|to\s+my\s+family|well\s+deserved|sending\s+warmth|congratulations)\s*,?$/i;
@@ -821,7 +841,23 @@ export function personalizeTemplate(templateDoc: ProjectDoc, input: TemplatePers
   if (headline) doc.title = headline.slice(0, 120);
   else if (recipient) doc.title = `${doc.title}, ${recipient}`.slice(0, 120);
   if (recipient) doc.letter.label = `For ${recipient}`.slice(0, 80);
+  if (input.envelope) doc.letter.envelope = input.envelope;
+  if (input.seal) doc.letter.seal = input.seal;
+  if (input.sealColor) doc.letter.sealColor = input.sealColor;
   if (input.sound) doc.sound = input.sound;
+  if (input.scratch?.enabled) {
+    doc.scratch = {
+      enabled: true,
+      foil: input.scratch.foil,
+      label: (input.scratch.label.trim() || 'Scratch to reveal your surprise').slice(0, 80),
+    };
+  } else if (input.scratch && !input.scratch.enabled) {
+    delete doc.scratch;
+  }
+  if (input.voiceId !== undefined) {
+    if (input.voiceId) doc.voiceId = input.voiceId;
+    else delete doc.voiceId;
+  }
   if (input.fxPreset && input.fxPreset !== 'auto') {
     for (let pi = 0; pi < doc.pages.length; pi++) {
       const pg = doc.pages[pi]!;

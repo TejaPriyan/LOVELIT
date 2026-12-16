@@ -410,6 +410,74 @@ export function freeFlowers(): Draft[] {
     );
   }
 
+  // heart-shaped rose bouquet wrapped in cream paper and tied with a satin bow
+  {
+    const id = 'heart-bouquet';
+    let m = '';
+    // paper collar behind the heart of roses
+    m += path(
+      'M140 244C82 204 28 154 34 102C40 58 82 38 118 54C128 58 135 66 140 74C145 66 152 58 162 54C198 38 240 58 246 102C252 154 198 204 140 244Z',
+      c('paper'),
+      `stroke="${c('paper', 'd', 24)}" stroke-width="1.4" stroke-linejoin="round"`,
+    );
+    // botanical leaves framing the outer heart contour
+    const foliage: [number, number, number, number][] = [
+      [88, 60, -32, 46],
+      [54, 96, -68, 48],
+      [56, 144, -108, 46],
+      [94, 190, -138, 44],
+      [192, 60, 32, 46],
+      [226, 96, 68, 48],
+      [224, 144, 108, 46],
+      [186, 190, 138, 44],
+      [140, 74, 0, 38],
+    ];
+    foliage.forEach(([x, y, deg, len], i) => {
+      m += leafAt(x, y, deg, len, 14, i % 2 === 0 ? c('leaf') : c('leaf', 'l', 8), c('leaf', 'd', 28), c('leaf', 'd', 20));
+    });
+    // wrapped paper cone beneath the heart
+    m += path('M94 202Q140 226 186 202L152 304Q140 312 128 304Z', c('paper', 'd', 4), `stroke="${c('paper', 'd', 24)}" stroke-width="1.4" stroke-linejoin="round"`);
+    m += stroke('M112 214L134 298M140 218V302M168 214L146 298', c('paper', 'd', 22), 1.2, 'stroke-opacity="0.55"');
+    // nine roses arranged into a lush heart shape
+    const roses: [number, number, number, 'rose-a' | 'rose-b', number][] = [
+      [94, 84, 0.44, 'rose-a', -14],
+      [186, 84, 0.44, 'rose-a', 14],
+      [66, 120, 0.41, 'rose-b', -24],
+      [214, 120, 0.41, 'rose-b', 24],
+      [140, 102, 0.43, 'rose-b', 8],
+      [92, 160, 0.43, 'rose-a', -10],
+      [188, 160, 0.43, 'rose-a', 10],
+      [140, 194, 0.42, 'rose-b', 18],
+      [140, 146, 0.5, 'rose-a', 0],
+    ];
+    roses.forEach(([x, y, s, key, deg], i) => {
+      m += at(x, y, roseHead(`${id}-r${i}`, key), deg, s);
+    });
+    // tiny baby's-breath pearls tucked between roses
+    for (const [bx, by] of [[116, 118], [164, 118], [114, 178], [166, 178], [76, 142], [204, 142]] as [number, number][]) {
+      m += circle(bx, by, 4.4, c('rose-b', 'l', 18), `stroke="${c('rose-b', 'd', 20)}" stroke-width="0.8"`);
+    }
+    // satin ribbon band, bow loops and flowing tails
+    m += path('M116 240Q140 248 164 240L160 254Q140 262 120 254Z', c('ribbon'), `stroke="${c('ribbon', 'd', 26)}" stroke-width="1.2" stroke-linejoin="round"`);
+    m += path('M136 250C122 272 110 292 106 312L120 304L128 316L142 262Z', c('ribbon', 'd', 6), `stroke="${c('ribbon', 'd', 28)}" stroke-width="1.2" stroke-linejoin="round"`);
+    m += path('M144 250C158 272 170 292 174 312L160 304L152 316L138 262Z', c('ribbon', 'd', 6), `stroke="${c('ribbon', 'd', 28)}" stroke-width="1.2" stroke-linejoin="round"`);
+    m += path('M140 248C116 228 94 242 104 260C114 268 132 260 140 248Z', c('ribbon', 'l', 8), `stroke="${c('ribbon', 'd', 28)}" stroke-width="1.2" stroke-linejoin="round"`);
+    m += path('M140 248C164 228 186 242 176 260C166 268 148 260 140 248Z', c('ribbon', 'l', 8), `stroke="${c('ribbon', 'd', 28)}" stroke-width="1.2" stroke-linejoin="round"`);
+    m += circle(140, 250, 7.5, c('ribbon', 'd', 12), `stroke="${c('ribbon', 'd', 32)}" stroke-width="1.1"`);
+    out.push(
+      art({
+        id: 'flora.heart-bouquet',
+        name: 'Heart-shaped rose bouquet',
+        category: 'flowers',
+        tags: ['bouquet', 'heart', 'rose', 'flowers', 'love', 'anniversary', 'romantic', 'sticker'],
+        w: 280,
+        h: 320,
+        slots: [['rose-a', 'Blush roses', '#EC9FB1'], ['rose-b', 'Cream roses', '#F9E6D2'], ['leaf', 'Foliage', '#729B6F'], ['paper', 'Wrapping', '#F6ECE0'], ['ribbon', 'Ribbon', '#C47389']],
+        markup: m,
+      }),
+    );
+  }
+
   return out;
 }
 

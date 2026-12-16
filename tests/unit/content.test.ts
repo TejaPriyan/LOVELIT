@@ -37,7 +37,7 @@ const drawing = (a: AssetFull): string => (a.kind === 'envelope' && a.layers ? O
 
 describe('the illustration catalogue', () => {
   test('has the expected size and every id is unique, lowercase and safe to put in a document', () => {
-    assert.equal(content.assets.size, 115);
+    assert.equal(content.assets.size, 123);
     const ids = assets().map((a) => a.id);
     assert.equal(new Set(ids).size, ids.length);
     for (const id of ids) assert.match(id, /^[a-z0-9.-]{1,60}$/, id);
@@ -64,7 +64,7 @@ describe('the illustration catalogue', () => {
         assert.notEqual(pack.kind, 'templates', `${a.id} belongs to a templates pack`);
       }
     }
-    assert.equal(assets().filter((a) => a.tier === 'free').length, 91);
+    assert.equal(assets().filter((a) => a.tier === 'free').length, 99);
     assert.equal(assets().filter((a) => a.tier === 'premium').length, 24);
   });
 
@@ -154,7 +154,7 @@ describe('the illustration catalogue', () => {
 
   test('previews exist for everything, and the catalogue the browser gets carries no drawings', () => {
     const json = JSON.parse(content.catalogJson) as { assets: Record<string, unknown>[]; templates: Record<string, unknown>[] };
-    assert.equal(json.assets.length, 115);
+    assert.equal(json.assets.length, 123);
     for (const a of json.assets) {
       assert.ok(!('markup' in a) && !('layers' in a), `${String(a.id)} leaks its drawing into the public catalogue`);
       assert.match(String(a.previewUrl), /^\/previews\/assets\/[a-z0-9.-]+\.webp$/);

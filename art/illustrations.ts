@@ -312,5 +312,54 @@ export function illustrations(): Draft[] {
     }),
   );
 
+  // twin tilted polaroid frames taped together with floating hearts
+  out.push(
+    art({
+      id: 'art.polaroid-hearts',
+      name: 'Twin polaroid & hearts',
+      category: 'illustrations',
+      tags: ['polaroid', 'photo', 'memories', 'hearts', 'scrapbook', 'keepsake', 'sticker'],
+      w: 288,
+      h: 256,
+      slots: [['frame', 'Photo frame', '#FFFDF8'], ['sky', 'Sky backdrop', '#CFE2F3'], ['meadow', 'Hill and leaves', '#9DB892'], ['heart', 'Hearts', '#E2849B'], ['tape', 'Washi tape', '#F3D289']],
+      markup:
+        groundShadow(144, 238, 108, 9) +
+        // left instant photo with pastel meadow & sun
+        at(
+          104,
+          136,
+          rect(-60, -72, 120, 144, c('frame'), outline('frame', 1.4), 5) +
+            rect(-50, -60, 100, 92, c('sky'), `stroke="${EDGE('sky')}" stroke-width="1"`, 2) +
+            circle(24, -36, 13, c('tape', 'l', 8)) +
+            circle(-22, -38, 10, c('frame'), 'fill-opacity="0.88"') +
+            circle(-11, -36, 8, c('frame'), 'fill-opacity="0.88"') +
+            path('M-50 8C-24 -12 8 -6 32 10L50 4V32H-50Z', c('meadow')) +
+            path('M-50 18C-18 6 16 10 50 22V32H-50Z', c('meadow', 'd', 12)) +
+            stroke('M-34 50H18M-34 60H6', c('frame', 'd', 26), 1.8, 'stroke-opacity="0.65"') +
+            at(-22, -72, rect(-24, -8, 48, 16, c('tape'), 'fill-opacity="0.82"', 2), -12),
+          -11,
+        ) +
+        // right instant photo with pastel heart & botanical sprig
+        at(
+          184,
+          144,
+          rect(-56, -68, 120, 144, '#30262C', 'fill-opacity="0.09"', 5) +
+            rect(-60, -72, 120, 144, c('frame'), outline('frame', 1.4), 5) +
+            rect(-50, -60, 100, 92, c('heart', 'l', 34), `stroke="${EDGE('heart')}" stroke-width="1"`, 2) +
+            leafAt(-24, 16, -24, 30, 9, c('meadow'), c('meadow', 'd', 24), c('meadow', 'd', 18)) +
+            leafAt(24, 16, 24, 30, 9, c('meadow', 'l', 6), c('meadow', 'd', 24), c('meadow', 'd', 18)) +
+            at(0, -14, heartShape('heart'), 0, 0.72) +
+            stroke('M-30 50H24M-18 60H12', c('frame', 'd', 26), 1.8, 'stroke-opacity="0.65"') +
+            at(20, -72, rect(-24, -8, 48, 16, c('tape', 'd', 6), 'fill-opacity="0.82"', 2), 14),
+          9,
+        ) +
+        // floating mini hearts and sparkles
+        at(148, 44, heartShape('heart'), -8, 0.48) +
+        at(42, 62, path(HEART, c('heart', 'l', 14), outline('heart', 1)), -18, 0.34) +
+        at(254, 72, twinkle(11, 'tape')) +
+        at(38, 196, twinkle(9, 'tape')),
+    }),
+  );
+
   return out;
 }

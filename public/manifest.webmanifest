@@ -1,0 +1,17 @@
+{
+  "name": "LOVELIT",
+  "short_name": "LOVELIT",
+  "description": "Personalized digital gifts: letters, animated cards, and keepsake scrapbooks.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8F1",
+  "theme_color": "#8B4F63",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}

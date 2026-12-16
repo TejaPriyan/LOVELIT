@@ -112,11 +112,24 @@ describe('photo filters, includeFx toggle, and soundscapes', () => {
     assert.ok(!withoutFx.includes('pointer-events="none"'), 'includeFx: false omits particle layer');
   });
 
-  test('soundscape catalogue includes quiet and procedural presets', () => {
+  test('soundscape catalogue includes quiet and all procedural presets', () => {
     const ids = SOUNDSCAPES.map((s) => s.id);
-    assert.ok(ids.includes('none'));
-    assert.ok(ids.includes('music-box'));
-    assert.ok(ids.includes('warm-piano'));
+    for (const expected of [
+      'none',
+      'music-box',
+      'warm-piano',
+      'starlight-chimes',
+      'garden-breeze',
+      'birthday-box',
+      'rain-piano',
+      'warm-guitar',
+      'lullaby-bells',
+    ]) {
+      assert.ok(ids.includes(expected as (typeof ids)[number]), `missing soundscape ${expected}`);
+    }
+    for (const s of SOUNDSCAPES) {
+      assert.ok(s.label.length > 0 && s.blurb.length > 0, `soundscape ${s.id} has label and blurb`);
+    }
   });
 });
 
@@ -235,6 +248,33 @@ describe('MP4 audio WAV synthesizer and ffmpeg muxing args', () => {
       if (a > peak) peak = a;
     }
     assert.ok(peak > 1000, `expected audible peak, got ${peak}`);
+  });
+
+  test('synthesizes valid audible RIFF/WAVE buffers for all 4 new soundscapes', () => {
+    const added = ['birthday-box', 'rain-piano', 'warm-guitar', 'lullaby-bells'] as const;
+    for (const id of added) {
+      const wav = synthesizeSoundscapeWav(id, 2000);
+      assert.ok(wav !== null, `${id} synthesized a WAV buffer`);
+      assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF', `${id} RIFF header`);
+      assert.equal(wav.subarray(8, 12).toString('ascii'), 'WAVE', `${id} WAVE header`);
+      assert.equal(wav.readUInt16LE(20), 1, `${id} PCM format`);
+      assert.equal(wav.readUInt16LE(22), 1, `${id} mono`);
+      assert.equal(wav.readUInt32LE(24), 44_100, `${id} 44.1 kHz`);
+      assert.equal(wav.readUInt16LE(34), 16, `${id} 16-bit`);
+      assert.equal(wav.length, 44 + 44_100 * 2 * 2, `${id} exact 2-second PCM byte length`);
+
+      let peak = 0;
+      for (let i = 44; i < wav.length; i += 2) {
+        const a = Math.abs(wav.readInt16LE(i));
+        if (a > peak) peak = a;
+      }
+      assert.ok(peak > 1000, `${id} expected audible peak, got ${peak}`);
+    }
+    // Rain + piano synthesis is deterministic
+    const rainA = synthesizeSoundscapeWav('rain-piano', 1000);
+    const rainB = synthesizeSoundscapeWav('rain-piano', 1000);
+    assert.ok(rainA !== null && rainB !== null);
+    assert.deepEqual(rainA, rainB, 'rain-piano PCM synthesis is deterministic');
   });
 
   test('ffmpegArgs omits audio with -an by default and muxes AAC when audioFile is supplied', () => {

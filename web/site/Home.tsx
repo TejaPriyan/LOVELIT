@@ -304,7 +304,7 @@ function ShopTeaser() {
         <div className="container">
           <div className="section-row">
             <SectionHead id="free-title" title="Everything included, completely free">
-              All 25 templates, all 115 floral and envelope illustrations, photo filters, ambient music, PDF booklets and video exports are unlocked for everyone — no payment needed.
+              All 25 templates, all 123 floral and envelope illustrations, photo filters, ambient music, PDF booklets and video exports are unlocked for everyone — no payment needed.
             </SectionHead>
             <Link to="/quick" className="btn btn-primary">
               Quick make a wish

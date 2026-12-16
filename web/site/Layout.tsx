@@ -223,7 +223,7 @@ export function SiteFooter() {
                 <Link to="/quick">Auto-designed letters</Link>
               </li>
               <li>
-                <Link to="/create">115 hand-drawn illustrations</Link>
+                <Link to="/create">123 hand-drawn illustrations</Link>
               </li>
             </ul>
           </nav>

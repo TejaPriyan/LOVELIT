@@ -10,6 +10,7 @@ import { Modal, confirmAction } from '../../lib/dialog.tsx';
 import { sharePreview } from '../../lib/export.ts';
 import { formatDateTime, fromLocalInput, relativeTime, toLocalInput } from '../../lib/format.ts';
 import { Icon } from '../../lib/icons.tsx';
+import { canNativeShare, downloadQrKeepsakeCard, nativeShare, whatsappShareUrl } from '../../lib/share.ts';
 import { toast } from '../../lib/toast.tsx';
 import type { Publication, PublicationReply, ReactionKind } from '../../lib/types.ts';
 import { copyText } from '../../lib/use.ts';
@@ -86,13 +87,16 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   const [clearPasscode, setClearPasscode] = useState(false);
   const [replies, setReplies] = useState<PublicationReply[]>([]);
   const [note, setNote] = useState('');
+  const [allowSigning, setAllowSigning] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedSign, setCopiedSign] = useState(false);
   const [loadFailed, setLoadFailed] = useState<string | null>(null);
 
   const syncFromPub = (p: Publication | null) => {
     setPub(p);
     if (p) {
       setNote(p.description);
+      setAllowSigning(Boolean(p.allowSigning));
       if (p.expiresAt) {
         setKind('date');
         setDate(toLocalInput(p.expiresAt));
@@ -166,6 +170,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
         passcodeHint: passcodeHint.trim(),
         ...(clearPasscode ? { passcode: null } : passcode.trim() ? { passcode: passcode.trim() } : {}),
         description: note.trim(),
+        allowSigning,
         ...(preview ? { preview } : {}),
         ...(opts.newLink ? { newLink: true } : {}),
       });
@@ -292,8 +297,62 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const copySignLink = async () => {
+    if (!pub?.signUrl) return;
+    const ok = await copyText(pub.signUrl);
+    if (ok) {
+      setCopiedSign(true);
+      toast.success('Friend signing link copied.');
+      window.setTimeout(() => setCopiedSign(false), 2500);
+    } else {
+      toast.error('Your browser did not allow copying. Select the link and copy it yourself.');
+    }
+  };
+
+  const toggleSigning = async (nextVal: boolean) => {
+    setAllowSigning(nextVal);
+    if (!pub || pub.status !== 'active') return;
+    setBusy('signing');
+    setError(null);
+    try {
+      const updated = await api.patch<Publication>(`/api/publications/${encodeURIComponent(pub.id)}`, { allowSigning: nextVal });
+      syncFromPub(updated);
+      toast.success(nextVal ? 'Friend signing link enabled.' : 'Friend signing link turned off.');
+    } catch (e) {
+      setAllowSigning(Boolean(pub.allowSigning));
+      setError(messageOf(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDownloadQrCard = async () => {
+    if (!pub || busy) return;
+    const latestDoc = editor.state().doc;
+    setBusy('qr');
+    try {
+      await downloadQrKeepsakeCard({
+        qrSvgUrl: `${pub.qrSvgUrl}?v=${pub.version}`,
+        title: pub.title,
+        recipient: latestDoc.recipient,
+        sender: latestDoc.sender,
+        url: pub.url,
+      });
+      toast.success('QR keepsake card downloaded.');
+    } catch (e) {
+      toast.error(messageOf(e, 'Could not build the QR keepsake card.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const canShare = canNativeShare();
   const live = pub?.status === 'active';
+  const latestDoc = editor.state().doc;
+  const shareText = pub?.description?.trim() || (latestDoc.recipient ? `I made a wish for ${latestDoc.recipient}:` : 'I made something for you:');
+  const signingShareText = latestDoc.recipient
+    ? `Sign this group wish card for ${latestDoc.recipient}:`
+    : 'Sign this group wish card before we send it:';
 
   return (
     <Modal open onClose={onClose} title="Share" size="lg" description="Anyone with the link can open your wish. They cannot change it, and they never see your other work.">
@@ -323,18 +382,29 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
                 <div className="share-buttons">
-                  <a className="btn btn-secondary btn-small" href={pub.url} target="_blank" rel="noopener">
-                    <Icon name="eye" size={16} /> Open it as they will
+                  <a
+                    className="btn btn-primary btn-small"
+                    href={whatsappShareUrl(pub.url, shareText)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Icon name="message" size={16} /> WhatsApp
                   </a>
                   {canShare ? (
                     <button
                       type="button"
                       className="btn btn-secondary btn-small"
-                      onClick={() => void navigator.share({ title: pub.title, text: pub.description || 'I made something for you.', url: pub.url }).catch(() => {})}
+                      onClick={() => void nativeShare({ title: pub.title, text: shareText, url: pub.url })}
                     >
-                      <Icon name="share" size={16} /> Send with an app
+                      <Icon name="share" size={16} /> Share
                     </button>
                   ) : null}
+                  <button type="button" className="btn btn-secondary btn-small" disabled={busy !== null} onClick={() => void handleDownloadQrCard()}>
+                    <Icon name="qr" size={16} /> {busy === 'qr' ? 'Making card...' : 'Download QR card'}
+                  </button>
+                  <a className="btn btn-secondary btn-small" href={pub.url} target="_blank" rel="noopener">
+                    <Icon name="eye" size={16} /> Open it as they will
+                  </a>
                 </div>
                 <p className="field-hint">
                   Opened {pub.views === 0 ? 'no times yet' : pub.views === 1 ? 'once' : `${pub.views} times`}. Repeat visits from the same place within an hour are counted once.
@@ -365,6 +435,52 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
             <div className="field">
               <label htmlFor="share-note">Sentence shown when the link is sent in a message (optional)</label>
               <input id="share-note" name="shareNote" className="input" maxLength={160} value={note} placeholder="Something I made just for you" onChange={(e) => setNote(e.target.value)} />
+            </div>
+            <div className="share-signing-box">
+              <label className="check">
+                <input
+                  id="share-allow-signing"
+                  name="allowSigning"
+                  type="checkbox"
+                  checked={allowSigning}
+                  disabled={busy !== null}
+                  onChange={(e) => void toggleSigning(e.target.checked)}
+                />
+                <span>
+                  <strong>Allow friends to sign this card (Pass the Card)</strong>
+                  <span className="field-hint" style={{ display: 'block' }}>
+                    Creates a separate signing link so friends can leave notes on the final spread.
+                  </span>
+                </span>
+              </label>
+              {live && pub && pub.allowSigning && pub.signUrl ? (
+                <div className="share-signing-link">
+                  <div className="share-signing-head">
+                    <label htmlFor="share-sign-url">Friend signing link</label>
+                    {pub.signatureCount > 0 ? (
+                      <span className="badge">
+                        {pub.signatureCount} {pub.signatureCount === 1 ? 'signature' : 'signatures'}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="share-link-row">
+                    <input id="share-sign-url" className="input" readOnly value={pub.signUrl} onFocus={(e) => e.currentTarget.select()} />
+                    <button type="button" className="btn btn-secondary" onClick={() => void copySignLink()}>
+                      <Icon name={copiedSign ? 'check' : 'link'} size={16} /> {copiedSign ? 'Copied' : 'Copy link'}
+                    </button>
+                  </div>
+                  <div className="share-buttons">
+                    <a
+                      className="btn btn-quiet btn-small"
+                      href={whatsappShareUrl(pub.signUrl, signingShareText)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="message" size={16} /> Share signing link on WhatsApp
+                    </a>
+                  </div>
+                </div>
+              ) : null}
             </div>
             {!live ? (
               <div className="share-lock-box">

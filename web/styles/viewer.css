@@ -623,3 +623,607 @@ dialog.preview::backdrop {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* ---- viewer extra actions & animated reaction chips ---- */
+.viewer-extra-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.reaction-chip {
+  transition: transform 0.2s var(--ease), background-color 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.2s var(--ease);
+}
+.reaction-chip[aria-pressed='true'] {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 8px 18px -10px rgba(139, 79, 99, 0.75);
+}
+.reaction-chip[aria-pressed='true'] .reaction-chip-icon {
+  animation: reaction-pop 0.36s var(--ease);
+}
+@keyframes reaction-pop {
+  0% {
+    transform: scale(0.75);
+  }
+  55% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---- scratch-to-reveal metallic foil overlay ---- */
+.scratch-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.48s var(--ease), transform 0.48s var(--ease);
+}
+.scratch-cover.is-revealing {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+.scratch-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.scratch-actions {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.scratch-reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(139, 79, 99, 0.28);
+  background: rgba(255, 253, 249, 0.94);
+  color: var(--rose-deep);
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: 0 8px 20px -10px rgba(80, 40, 55, 0.48);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease), transform 0.16s var(--ease);
+}
+.scratch-reveal-btn:hover {
+  background: var(--paper);
+  transform: translateY(-1px);
+}
+.scratch-reveal-btn:focus-visible {
+  outline: 3px solid var(--blush);
+  outline-offset: 2px;
+}
+
+/* ---- voice note toggle pill ---- */
+.player-voice-btn {
+  background: rgba(255, 253, 249, 0.82);
+  border-color: rgba(139, 79, 99, 0.22);
+  color: var(--rose-deep);
+}
+.player-voice-btn.is-playing {
+  background: var(--blush);
+  border-color: var(--rose);
+  color: var(--rose-darker);
+  box-shadow: 0 0 0 3px rgba(201, 135, 153, 0.22);
+}
+.player-dot.is-wall-dot {
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.player-dot.is-wall-dot.is-active {
+  transform: none;
+  border-radius: 999px;
+}
+
+/* ---- save keepsake dialog ---- */
+.keepsake-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.keepsake-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--ivory);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease), transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+.keepsake-option:hover:not(:disabled) {
+  border-color: var(--rose);
+  background: var(--paper);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-paper);
+}
+.keepsake-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.keepsake-option-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--blush-soft);
+  color: var(--rose-deep);
+  display: grid;
+  place-items: center;
+}
+.keepsake-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.keepsake-option-body strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.keepsake-option-body span {
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.keepsake-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.keepsake-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* ---- group signing wish wall (final virtual slide in Player) ---- */
+.wish-wall {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 4.2%, 34px);
+  background: radial-gradient(circle at 50% 18%, var(--wall-paper, #fff8f1) 0%, var(--wall-paper-soft, #f6e7ec) 100%);
+  overflow: hidden;
+  animation: wish-wall-in 0.35s var(--ease);
+}
+@keyframes wish-wall-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.wish-wall-frame {
+  position: absolute;
+  inset: 10px;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--wall-accent, #c98799) 34%, transparent);
+  pointer-events: none;
+}
+.wish-wall-head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+.wish-wall-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rose-deep);
+  background: rgba(255, 253, 249, 0.88);
+  padding: 3px 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(139, 79, 99, 0.18);
+}
+.wish-wall-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 3vw, 1.85rem);
+  font-weight: 500;
+  line-height: 1.18;
+  color: var(--ink);
+}
+.wish-wall-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+.wish-wall-grid {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 6px 6px 12px;
+  touch-action: pan-y;
+}
+
+/* ---- handwritten sticky note cards (shared by Player wish wall and /sign/:token) ---- */
+.wish-note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 79, 99, 0.16);
+  background: var(--paper);
+  box-shadow: 0 2px 0 rgba(48, 38, 44, 0.04), 0 10px 20px -14px rgba(100, 56, 70, 0.45);
+  transform: rotate(var(--note-tilt, 0deg));
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.wish-note:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 0 4px 0 rgba(48, 38, 44, 0.05), 0 14px 26px -14px rgba(100, 56, 70, 0.55);
+}
+.wish-note-tone-0 {
+  background: #fffdf7;
+}
+.wish-note-tone-1 {
+  background: #fdf2f5;
+}
+.wish-note-tone-2 {
+  background: #f4f8f1;
+}
+.wish-note-tone-3 {
+  background: #f6f2fb;
+}
+.wish-note-tone-4 {
+  background: #fdf7ea;
+}
+.wish-note-sticker {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.wish-note-sticker.sticker-heart,
+.sign-confirmed-badge.sticker-heart {
+  background: #f8dce4;
+  color: #a13d5a;
+}
+.wish-note-sticker.sticker-flower,
+.sign-confirmed-badge.sticker-flower {
+  background: #e2eedc;
+  color: #4b7042;
+}
+.wish-note-sticker.sticker-star,
+.sign-confirmed-badge.sticker-star {
+  background: #fbf0cd;
+  color: #8f6514;
+}
+.wish-note-sticker.sticker-party,
+.sign-confirmed-badge.sticker-party {
+  background: #eae0f7;
+  color: #63468f;
+}
+.wish-note-sticker.sticker-sparkle,
+.sign-confirmed-badge.sticker-sparkle {
+  background: #fbe8d8;
+  color: #9b5828;
+}
+.wish-note-msg {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  line-height: 1.46;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wish-note-author {
+  margin-top: auto;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--rose-deep);
+}
+.wish-note-meta {
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wish-note-time {
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+.wish-note.is-fresh-note {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px rgba(201, 135, 153, 0.22), 0 12px 24px -14px rgba(139, 79, 99, 0.55);
+  animation: fresh-note-pop 0.4s var(--ease);
+}
+@keyframes fresh-note-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) rotate(0deg);
+  }
+}
+
+/* ---- group signing page (/sign/:token) ---- */
+.sign-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 80% at 50% 10%, #fbf2e8 0%, #f1e3d5 64%, #e8d6c4 100%);
+}
+.sign-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 4vw, 36px) clamp(14px, 3vw, 28px) 56px;
+}
+.sign-container {
+  width: min(980px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sign-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.sign-seal {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.92);
+  border: 1.5px solid rgba(139, 79, 99, 0.24);
+  color: var(--rose-deep);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-paper);
+}
+.sign-hero h1 {
+  margin: 0;
+  font-size: var(--step-4);
+  line-height: 1.12;
+  color: var(--ink);
+}
+.sign-subtitle {
+  margin: 0;
+  max-width: 54ch;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+.sign-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.sign-card-panel,
+.sign-wall-panel {
+  padding: clamp(20px, 3.5vw, 30px);
+  border-radius: var(--r-lg);
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 22px 46px -28px rgba(120, 70, 85, 0.42);
+}
+.sign-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sign-form h2,
+.sign-wall-head h2,
+.sign-confirmed h2 {
+  margin: 0;
+  font-size: var(--step-2);
+  color: var(--ink);
+}
+.sign-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sign-char-count {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+.sticker-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.sticker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 8px 4px;
+  border-radius: var(--r-md);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease), background-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+.sticker-option:hover {
+  border-color: var(--rose);
+  transform: translateY(-1px);
+}
+.sticker-option[aria-pressed='true'] {
+  border-color: var(--rose-deep);
+  box-shadow: 0 0 0 2px rgba(139, 79, 99, 0.22);
+  transform: translateY(-1px);
+}
+.sticker-option.sticker-heart[aria-pressed='true'] {
+  background: #f8dce4;
+  color: #8c2d4a;
+}
+.sticker-option.sticker-flower[aria-pressed='true'] {
+  background: #e2eedc;
+  color: #3f6237;
+}
+.sticker-option.sticker-star[aria-pressed='true'] {
+  background: #fbf0cd;
+  color: #7d560d;
+}
+.sticker-option.sticker-party[aria-pressed='true'] {
+  background: #eae0f7;
+  color: #553980;
+}
+.sticker-option.sticker-sparkle[aria-pressed='true'] {
+  background: #fbe8d8;
+  color: #8a4b1f;
+}
+.sign-confirmed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 10px 4px;
+}
+.sign-confirmed-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.sign-confirmed p {
+  margin: 0;
+  color: var(--ink-soft);
+  max-width: 38ch;
+}
+.sign-confirmed-preview {
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sign-confirmed-preview p {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--ink);
+  white-space: pre-wrap;
+  max-width: none;
+}
+.sign-confirmed-preview span {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  color: var(--rose-deep);
+}
+.sign-confirmed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.sign-wall-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.sign-empty {
+  padding: 28px 16px;
+  border-radius: var(--r-md);
+  border: 1.5px dashed var(--line-strong);
+  background: var(--ivory);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+}
+.sign-empty-icon {
+  color: var(--rose);
+}
+.sign-empty p {
+  margin: 0;
+  max-width: 28ch;
+}
+.sign-notes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 820px) {
+  .sign-grid {
+    grid-template-columns: 1fr;
+  }
+  .wish-wall-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .sticker-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-chip[aria-pressed='true'] .reaction-chip-icon,
+  .wish-wall,
+  .wish-note.is-fresh-note {
+    animation: none;
+  }
+  .scratch-cover {
+    transition: none;
+  }
+}

@@ -949,9 +949,15 @@
 }
 .quick-preview-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.quick-view-toggle button {
+  min-height: 30px;
+  padding: 0.15rem 0.72rem;
+  font-size: 0.82rem;
 }
 .quick-preview-frame {
   position: relative;
@@ -966,12 +972,152 @@
   width: 100%;
   height: 100%;
 }
+.quick-preview-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  background: var(--ivory);
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  text-align: center;
+}
 .quick-preview-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.quick-draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--blush-soft);
+  border: 1px solid var(--line);
+}
+.quick-envelope-box,
+.quick-voice-box,
+.quick-extras-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--ivory);
+  border: 1px solid var(--line);
+}
+.quick-chip-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(48, 38, 44, 0.22);
+  flex: none;
+}
+.quick-voice-head,
+.quick-signing-head,
+.share-signing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quick-voice-recording,
+.quick-voice-ready,
+.quick-voice-idle,
+.share-signing-link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quick-voice-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+.quick-voice-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  flex: none;
+  animation: quick-voice-pulse 1.1s ease-in-out infinite;
+}
+@keyframes quick-voice-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.84);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-voice-dot {
+    animation: none;
+  }
+}
+.quick-voice-timer {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.quick-voice-meter {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--blush);
+  overflow: hidden;
+}
+.quick-voice-meter span {
+  display: block;
+  height: 100%;
+  background: var(--rose-deep);
+  transition: width 0.2s linear;
+}
+.quick-voice-audio {
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+}
+.quick-voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick-scratch-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 4px 14px;
+  margin-left: 8px;
+  border-left: 2px solid var(--blush);
+}
+.quick-signing-card,
+.share-signing-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--blush-soft);
+  border: 1px solid var(--line-strong);
+}
+.share-signing-head label {
+  font-weight: 600;
+  font-size: 0.92rem;
 }
 .quick-ready {
   display: grid;
@@ -1018,14 +1164,38 @@
   color: var(--ink-soft);
   max-width: 56ch;
 }
-@media (max-width: 920px) {
+.quick-mobile-bar {
+  display: none;
+}
+@media (max-width: 960px) {
   .quick-grid {
     grid-template-columns: 1fr;
   }
   .quick-preview {
     position: static;
+    scroll-margin-top: 84px;
   }
   .quick-ready {
     grid-template-columns: 1fr;
+  }
+  .quick-page {
+    padding-bottom: 92px;
+  }
+  .quick-mobile-bar {
+    position: fixed;
+    left: 50%;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: var(--r-pill);
+    background: rgba(255, 253, 249, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-pop);
   }
 }

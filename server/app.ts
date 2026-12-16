@@ -15,6 +15,7 @@ import { installAuth } from './auth.ts';
 import { installCatalog } from './routes/catalog.ts';
 import { installProjects } from './routes/projects.ts';
 import { installMedia } from './routes/media.ts';
+import { installVoice } from './routes/voice.ts';
 import { installPublications, effectiveStatus } from './routes/publications.ts';
 import { installShop } from './routes/shop.ts';
 import { installRender } from './routes/render.ts';
@@ -63,6 +64,7 @@ export async function createApp(cfg: Config, opts: { listen?: boolean } = {}): P
   installCatalog(router);
   installProjects(router);
   installMedia(router);
+  installVoice(router);
   installPublications(router);
   installRender(router);
   installShop(router);
@@ -99,8 +101,8 @@ export async function createApp(cfg: Config, opts: { listen?: boolean } = {}): P
   // ---- static files and the single-page app ------------------------------------------------------
   router.fallback = async (ctx: Ctx): Promise<boolean> => {
     const path = ctx.url.pathname;
-    if (path.startsWith('/api/') || path.startsWith('/m/')) return false;
-    const hasExt = /\.[A-Za-z0-9]{1,8}$/.test(path);
+    if (path.startsWith('/api/') || path.startsWith('/m/') || path.startsWith('/v/')) return false;
+    const hasExt = /\.[A-Za-z0-9]{1,12}$/.test(path);
     if (path !== '/') {
       for (const [root, cache] of [
         [join(ROOT, 'dist'), /^\/assets\//.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=300'],
@@ -114,8 +116,12 @@ export async function createApp(cfg: Config, opts: { listen?: boolean } = {}): P
     }
     if (hasExt) return false; // a missing file is a 404, not the app
     // the video renderer's page carries a one-time key in its address: never index it or pass it on
-    const rendererPage: Record<string, string> = path.startsWith('/render/') ? { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } : {};
-    await ctx.html(200, shell(''), { 'Cache-Control': 'no-cache', ...rendererPage });
+    const rendererPage: Record<string, string> = path.startsWith('/render/')
+      ? { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' }
+      : path.startsWith('/sign/')
+        ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive' }
+        : {};
+    await ctx.html(200, shell(path.startsWith('/sign/') ? '<meta name="robots" content="noindex, nofollow, noarchive">' : ''), { 'Cache-Control': 'no-cache', ...rendererPage });
     return true;
   };
 
@@ -139,6 +145,7 @@ export async function createApp(cfg: Config, opts: { listen?: boolean } = {}): P
       // work that no session can reach any more is erased after a grace period (server/retention.ts)
       const purged = purgeAbandonedGuests(app, now);
       if (purged.erased > 0) log.info(`erased the work of ${purged.erased} abandoned guest${purged.erased === 1 ? '' : 's'}`);
+      db.checkpoint();
     } catch (err) {
       log.error('housekeeping failed', err);
     }
@@ -163,6 +170,7 @@ export async function createApp(cfg: Config, opts: { listen?: boolean } = {}): P
           server!.closeAllConnections();
         });
       }
+      db.checkpoint();
       db.close();
     },
   };

@@ -32,8 +32,11 @@ export const GONE_TEXT: Record<Exclude<Status, 'active'>, string> = {
 const EXPIRY_TEXT = 'Choose an expiry date between a few minutes and five years from now.';
 const UNLOCK_TEXT = 'Choose an unlock date between a minute and five years from now.';
 const MAX_REPLIES_PER_PUB = 200;
+const MAX_SIGNATURES_PER_PUB = 100;
+const VOICE_ID_RE = /^v_[A-Za-z0-9_-]{4,32}$/;
 
 export type ReactionKind = 'heart' | 'smile' | 'tears' | 'keepsake';
+export type SignatureSticker = 'heart' | 'flower' | 'star' | 'party' | 'sparkle';
 
 interface PubRow {
   id: string;
@@ -52,6 +55,8 @@ interface PubRow {
   unlock_at: number | null;
   passcode_hint: string;
   passcode_hash: string | null;
+  allow_signing: number;
+  sign_token: string | null;
   unpublished_at: number | null;
   revoked_at: number | null;
   revoked_by: string | null;
@@ -64,6 +69,15 @@ interface ReplyRow {
   publication_id: string;
   sender_name: string;
   reaction: ReactionKind;
+  message: string;
+  created_at: number;
+}
+
+interface SignatureRow {
+  id: string;
+  publication_id: string;
+  signer_name: string;
+  sticker: SignatureSticker;
   message: string;
   created_at: number;
 }
@@ -107,8 +121,37 @@ function lazyExpire(ctx: Ctx, r: PubRow): Status {
 
 export const publicUrl = (ctx: Ctx, publicId: string): string => `${ctx.cfg.baseUrl}/w/${publicId}`;
 
+function signaturesFor(db: Ctx['db'], publicationId: string) {
+  const rows = db.all<SignatureRow>(
+    'SELECT id, publication_id, signer_name, sticker, message, created_at FROM publication_signatures WHERE publication_id = ? ORDER BY created_at ASC LIMIT 100',
+    publicationId,
+  );
+  return rows.map((s) => ({
+    id: s.id,
+    signerName: s.signer_name,
+    sticker: s.sticker,
+    message: s.message,
+    createdAt: s.created_at,
+  }));
+}
+
+function hasOwnedVoice(db: Ctx['db'], r: PubRow): boolean {
+  let voiceId: unknown = null;
+  try {
+    const snap = JSON.parse(r.snapshot) as { doc?: { voiceId?: unknown } };
+    voiceId = snap.doc?.voiceId ?? null;
+  } catch {
+    return false;
+  }
+  if (typeof voiceId !== 'string' || !VOICE_ID_RE.test(voiceId)) return false;
+  return Boolean(db.get('SELECT 1 FROM voice_notes WHERE id = ? AND owner_id = ?', voiceId, r.owner_id));
+}
+
 function ownerView(ctx: Ctx, r: PubRow) {
   const replyCount = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM publication_replies WHERE publication_id = ?', r.id)?.n ?? 0;
+  const signatureCount = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM publication_signatures WHERE publication_id = ?', r.id)?.n ?? 0;
+  const allowSigning = Boolean(r.allow_signing);
+  const signToken = r.sign_token ?? null;
   return {
     id: r.id,
     projectId: r.project_id,
@@ -123,6 +166,10 @@ function ownerView(ctx: Ctx, r: PubRow) {
     unlockAt: r.unlock_at ?? null,
     hasPasscode: Boolean(r.passcode_hash),
     passcodeHint: r.passcode_hint ?? '',
+    allowSigning,
+    signToken,
+    signUrl: allowSigning && signToken ? `${ctx.cfg.baseUrl}/sign/${signToken}` : null,
+    signatureCount,
     replyCount,
     unpublishedAt: r.unpublished_at,
     revokedAt: r.revoked_at,
@@ -194,6 +241,7 @@ export function installPublications(router: Router): void {
           unlockAt: z.number().int().nullable().optional(),
           passcode: z.string().trim().max(80).nullable().optional(),
           passcodeHint: z.string().trim().max(120).optional(),
+          allowSigning: z.boolean().optional(),
           description: z.string().trim().max(160).optional(),
           preview: z.string().max(3_000_000).optional(),
           newLink: z.boolean().optional(),
@@ -229,6 +277,14 @@ export function installPublications(router: Router): void {
         }
       }
       const reuse = existing !== undefined && !body.newLink;
+      const allowSigning = body.allowSigning !== undefined ? body.allowSigning : Boolean(existing?.allow_signing);
+      const signToken = allowSigning
+        ? reuse && existing.sign_token
+          ? existing.sign_token
+          : randomToken(16)
+        : reuse
+          ? (existing.sign_token ?? null)
+          : null;
       // the link being updated or replaced is already counted, and stops counting as itself
       const counted = activeCount - (existing?.status === 'active' ? 1 : 0);
       if (counted >= MAX_ACTIVE_PUBLICATIONS) throw E.conflict('You are sharing a lot of wishes. Unpublish one before sharing another.');
@@ -243,7 +299,7 @@ export function installPublications(router: Router): void {
         }
         if (reuse) {
           ctx.db.run(
-            "UPDATE publications SET snapshot = ?, title = ?, description = ?, status = 'active', version = ?, published_at = ?, expires_at = ?, unlock_at = ?, passcode_hint = ?, passcode_hash = ?, unpublished_at = NULL WHERE id = ?",
+            "UPDATE publications SET snapshot = ?, title = ?, description = ?, status = 'active', version = ?, published_at = ?, expires_at = ?, unlock_at = ?, passcode_hint = ?, passcode_hash = ?, allow_signing = ?, sign_token = ?, unpublished_at = NULL WHERE id = ?",
             snapshotJson,
             title,
             description,
@@ -253,11 +309,13 @@ export function installPublications(router: Router): void {
             unlockAt,
             passcodeHint,
             passcodeHash,
+            allowSigning,
+            signToken,
             pubId,
           );
         } else {
           ctx.db.run(
-            "INSERT INTO publications (id, public_id, project_id, owner_id, title, description, status, snapshot, version, created_at, published_at, expires_at, unlock_at, passcode_hint, passcode_hash) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, 1, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO publications (id, public_id, project_id, owner_id, title, description, status, snapshot, version, created_at, published_at, expires_at, unlock_at, passcode_hint, passcode_hash, allow_signing, sign_token) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)",
             pubId,
             publicId,
             project.id,
@@ -271,6 +329,8 @@ export function installPublications(router: Router): void {
             unlockAt,
             passcodeHint,
             passcodeHash,
+            allowSigning,
+            signToken,
           );
         }
         ctx.db.run('DELETE FROM publication_media WHERE publication_id = ?', pubId);
@@ -355,6 +415,7 @@ export function installPublications(router: Router): void {
           unlockAt: z.number().int().nullable().optional(),
           passcode: z.string().trim().max(80).nullable().optional(),
           passcodeHint: z.string().trim().max(120).optional(),
+          allowSigning: z.boolean().optional(),
           description: z.string().trim().max(160).optional(),
         }),
       );
@@ -383,7 +444,14 @@ export function installPublications(router: Router): void {
         ctx.db.run('UPDATE publications SET passcode_hint = ? WHERE id = ?', body.passcodeHint, r.id);
       }
       if (body.description !== undefined) ctx.db.run('UPDATE publications SET description = ? WHERE id = ?', body.description, r.id);
-      audit(ctx.db, ctx.cfg.secret, ctx, { action: 'publication.update', targetType: 'publication', targetId: r.id, detail: { expiresAt: body.expiresAt, unlockAt: body.unlockAt } });
+      if (body.allowSigning !== undefined) {
+        if (body.allowSigning) {
+          ctx.db.run('UPDATE publications SET allow_signing = 1, sign_token = COALESCE(sign_token, ?) WHERE id = ?', randomToken(16), r.id);
+        } else {
+          ctx.db.run('UPDATE publications SET allow_signing = 0 WHERE id = ?', r.id);
+        }
+      }
+      audit(ctx.db, ctx.cfg.secret, ctx, { action: 'publication.update', targetType: 'publication', targetId: r.id, detail: { expiresAt: body.expiresAt, unlockAt: body.unlockAt, allowSigning: body.allowSigning } });
       return ownerView(ctx, loadOwned(ctx));
     },
     { auth: 'session' },
@@ -447,7 +515,11 @@ export function installPublications(router: Router): void {
   };
 
   const sendPublicWish = async (ctx: Ctx, r: PubRow, cacheable: boolean): Promise<void> => {
-    const etag = `"${r.version}-${sha256hex(r.public_id + r.published_at).slice(0, 12)}"`;
+    const signatures = signaturesFor(ctx.db, r.id);
+    const hasVoice = hasOwnedVoice(ctx.db, r);
+    const voiceUrl = hasVoice ? `/v/${r.public_id}` : null;
+    const sigStamp = signatures.length ? `${signatures.length}-${signatures[signatures.length - 1]!.id}` : '0';
+    const etag = `"${r.version}-${sha256hex(`${r.public_id}:${r.published_at}:${sigStamp}:${hasVoice ? 1 : 0}`).slice(0, 12)}"`;
     if (cacheable && ctx.header('if-none-match') === etag) {
       ctx.res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', ...noindex });
       ctx.res.end();
@@ -456,7 +528,7 @@ export function installPublications(router: Router): void {
     // a person reloading the page is not a new view: one visit per address per hour is counted
     const hit = ctx.app.limiter.hit({ name: 'view', windowMs: 3_600_000, max: 1 }, `${ctx.ip}:${r.id}`);
     if (hit.ok) ctx.db.run('UPDATE publications SET views = views + 1 WHERE id = ?', r.id);
-    const out = `{"publicId":${JSON.stringify(r.public_id)},"version":${r.version},"publishedAt":${r.published_at},"expiresAt":${r.expires_at ?? 'null'},"wish":${r.snapshot}}`;
+    const out = `{"publicId":${JSON.stringify(r.public_id)},"version":${r.version},"publishedAt":${r.published_at},"expiresAt":${r.expires_at ?? 'null'},"hasVoice":${hasVoice},"voiceUrl":${JSON.stringify(voiceUrl)},"signatures":${JSON.stringify(signatures)},"wish":${r.snapshot}}`;
     await ctx.send(200, out, 'application/json; charset=utf-8', { ...(cacheable ? { ETag: etag, 'Cache-Control': 'no-cache' } : { 'Cache-Control': 'private, no-store' }), ...noindex });
   };
 
@@ -542,6 +614,67 @@ export function installPublications(router: Router): void {
       return { id, senderName, reaction: body.reaction, message, createdAt: now };
     },
     { auth: 'session', rate: { name: 'pub-reply', windowMs: 600_000, max: 10 } },
+  );
+
+  // ---- group signing ("Pass the Card") -----------------------------------------------------------
+  const loadSignable = (ctx: Ctx): PubRow => {
+    const token = ctx.params.signToken as string;
+    const r = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? ctx.db.get<PubRow>('SELECT * FROM publications WHERE sign_token = ?', token) : undefined;
+    if (!r) throw E.notFound('This signing link could not be found. Check that the link is complete.');
+    const status = lazyExpire(ctx, r);
+    if (status !== 'active') throw E.gone(GONE_TEXT[status as Exclude<Status, 'active'>], { status });
+    if (!r.allow_signing) throw E.gone('Signing is closed for this wish.', { status: 'closed' });
+    return r;
+  };
+
+  router.get('/api/sign/:signToken', async (ctx) => {
+    const r = loadSignable(ctx);
+    let doc: Partial<ProjectDoc> = {};
+    try {
+      doc = (JSON.parse(r.snapshot) as { doc?: ProjectDoc }).doc ?? {};
+    } catch {
+      doc = {};
+    }
+    await ctx.sendJson(
+      200,
+      {
+        title: r.title || doc.title || 'A wish for you',
+        recipient: doc.recipient ?? '',
+        sender: doc.sender ?? '',
+        occasion: doc.occasion ?? 'just-because',
+        signatures: signaturesFor(ctx.db, r.id),
+      },
+      { 'Cache-Control': 'no-store', ...noindex },
+    );
+  });
+
+  router.post(
+    '/api/sign/:signToken',
+    async (ctx) => {
+      const body = await ctx.json(
+        z.object({
+          signerName: z.string().trim().min(1, 'Enter your name.').max(60, 'Name is too long.'),
+          sticker: z.enum(['heart', 'flower', 'star', 'party', 'sparkle']),
+          message: z.string().trim().min(1, 'Write a short note to sign the card.').max(400, 'Keep your note under 400 characters.'),
+        }),
+      );
+      const r = loadSignable(ctx);
+      const count = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM publication_signatures WHERE publication_id = ?', r.id)?.n ?? 0;
+      if (count >= MAX_SIGNATURES_PER_PUB) throw E.conflict('This card has reached its signature limit.');
+      const id = newId('sig', 12);
+      const now = Date.now();
+      ctx.db.run(
+        'INSERT INTO publication_signatures (id, publication_id, signer_name, sticker, message, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        id,
+        r.id,
+        body.signerName,
+        body.sticker,
+        body.message,
+        now,
+      );
+      return { id, signerName: body.signerName, sticker: body.sticker, message: body.message, createdAt: now };
+    },
+    { auth: 'session', rate: { name: 'pub-sign', windowMs: 600_000, max: 15 } },
   );
 
   router.get('/w/:publicId/preview.jpg', async (ctx) => {

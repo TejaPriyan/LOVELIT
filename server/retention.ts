@@ -33,6 +33,7 @@ export function purgeAbandonedGuests(app: AppT, now = Date.now(), graceDays = GU
       WHERE ${idle}
         AND ( EXISTS (SELECT 1 FROM projects x WHERE x.owner_id = p.id AND x.deleted_at IS NULL)
            OR EXISTS (SELECT 1 FROM media x WHERE x.owner_id = p.id AND x.deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM voice_notes x WHERE x.owner_id = p.id)
            OR EXISTS (SELECT 1 FROM publications x WHERE x.owner_id = p.id AND (x.status <> 'revoked' OR x.snapshot <> '{}'))
            OR EXISTS (SELECT 1 FROM render_jobs x WHERE x.owner_id = p.id) )
       LIMIT ${BATCH}`,
@@ -47,6 +48,7 @@ export function purgeAbandonedGuests(app: AppT, now = Date.now(), graceDays = GU
       WHERE ${idle}
         AND NOT EXISTS (SELECT 1 FROM projects x WHERE x.owner_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM media x WHERE x.owner_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM voice_notes x WHERE x.owner_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM publications x WHERE x.owner_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM render_jobs x WHERE x.owner_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM orders x WHERE x.principal_id = p.id)

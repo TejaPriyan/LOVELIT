@@ -93,7 +93,7 @@ describe('backup and restore', () => {
     assert.equal(m.format, 1);
     assert.equal(m.integrityCheck, 'ok');
     assert.equal(m.environment, 'development');
-    assert.deepEqual(m.migrations, ['001_init.sql', '002_enhancements.sql']);
+    assert.deepEqual(m.migrations, ['001_init.sql', '002_enhancements.sql', '003_signatures_voice.sql']);
     assert.equal(m.counts.users, 1);
     assert.equal(m.counts.projects, 1);
     assert.equal(m.counts.publications, 1);

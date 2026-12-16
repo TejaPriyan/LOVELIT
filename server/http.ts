@@ -307,7 +307,7 @@ function applySecurityHeaders(cfg: Config, res: ServerResponse): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(self)');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   if (cfg.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -333,6 +333,7 @@ const MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
 };
 
@@ -622,7 +623,7 @@ export class Router {
     }
     if (err instanceof HttpError) {
       ctx.flushCookies();
-      const isApi = ctx.url.pathname.startsWith('/api/') || ctx.url.pathname.startsWith('/m/') || (ctx.req.method ?? 'GET') !== 'GET';
+      const isApi = ctx.url.pathname.startsWith('/api/') || ctx.url.pathname.startsWith('/m/') || ctx.url.pathname.startsWith('/v/') || (ctx.req.method ?? 'GET') !== 'GET';
       if (!isApi && err.status === 404) {
         await ctx.send(404, 'That page could not be found.', 'text/plain; charset=utf-8', { 'Cache-Control': 'no-store' });
         return;

@@ -51,7 +51,23 @@ export interface FxSpec {
 
 export type ImageFrame = 'none' | 'polaroid' | 'round' | 'arch' | 'soft' | 'tape';
 export type ImageFilter = 'none' | 'warm' | 'vintage' | 'bw' | 'dreamy' | 'golden';
-export type SoundscapeId = 'none' | 'music-box' | 'warm-piano' | 'starlight-chimes' | 'garden-breeze';
+export type SoundscapeId =
+  | 'none'
+  | 'music-box'
+  | 'warm-piano'
+  | 'starlight-chimes'
+  | 'garden-breeze'
+  | 'birthday-box'
+  | 'rain-piano'
+  | 'warm-guitar'
+  | 'lullaby-bells';
+export type ScratchFoil = 'gold' | 'rose' | 'silver';
+
+export interface ScratchReveal {
+  enabled: boolean;
+  foil: ScratchFoil;
+  label: string;
+}
 export type ShapeKind = 'rect' | 'ellipse' | 'heart' | 'star' | 'line' | 'arch' | 'blob';
 export type TextRole = 'body' | 'title' | 'signature' | 'date' | 'location' | 'caption';
 
@@ -184,6 +200,10 @@ export interface ProjectDoc {
   transition: 'page-turn' | 'fade' | 'slide';
   /** optional gentle ambient music played while viewing */
   sound?: SoundscapeId;
+  /** optional metallic foil scratch-to-reveal overlay on the opening page */
+  scratch?: ScratchReveal;
+  /** optional recorded voice note greeting id */
+  voiceId?: string | null;
 }
 
 // ---- illustrations ---------------------------------------------------------------------------------

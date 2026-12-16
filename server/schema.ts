@@ -155,7 +155,27 @@ export const docSchema = z.object({
     label: str(80),
   }),
   transition: z.enum(['page-turn', 'fade', 'slide']),
-  sound: z.enum(['none', 'music-box', 'warm-piano', 'starlight-chimes', 'garden-breeze']).optional(),
+  sound: z
+    .enum([
+      'none',
+      'music-box',
+      'warm-piano',
+      'starlight-chimes',
+      'garden-breeze',
+      'birthday-box',
+      'rain-piano',
+      'warm-guitar',
+      'lullaby-bells',
+    ])
+    .optional(),
+  scratch: z
+    .object({
+      enabled: z.boolean(),
+      foil: z.enum(['gold', 'rose', 'silver']),
+      label: str(100),
+    })
+    .optional(),
+  voiceId: z.union([z.literal(''), z.string().regex(/^v_[A-Za-z0-9_-]{4,32}$/, 'Invalid voice note id.')]).nullable().optional(),
 });
 
 export type ValidDoc = z.infer<typeof docSchema>;

@@ -28,6 +28,7 @@ const Privacy = lazy(() => import('./account/Privacy.tsx'));
 const Admin = lazy(() => import('./admin/Admin.tsx'));
 const Studio = lazy(() => import('./studio/Studio.tsx'));
 const Viewer = lazy(() => import('./viewer/Viewer.tsx'));
+const SignCard = lazy(() => import('./site/SignCard.tsx'));
 const RenderPage = lazy(() => import('./viewer/RenderPage.tsx'));
 
 interface Route {
@@ -57,6 +58,7 @@ const ROUTES: Route[] = [
   { path: '/admin', frame: 'site', render: () => <Admin /> },
   { path: '/studio/:id', frame: 'bare', render: (p) => <Studio id={p.id as string} key={p.id} /> },
   { path: '/w/:publicId', frame: 'bare', render: (p) => <Viewer publicId={p.publicId as string} key={p.publicId} /> },
+  { path: '/sign/:token', frame: 'bare', render: (p) => <SignCard token={p.token as string} key={p.token} /> },
   { path: '/render/:jobId', frame: 'bare', render: (p) => <RenderPage jobId={p.jobId as string} key={p.jobId} /> },
 ];
 

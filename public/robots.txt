@@ -1,0 +1,59 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+Disallow: /admin
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /sign/
+Disallow: /render/
+
+Sitemap: https://lovelit.up.railway.app/sitemap.xml
+# LLMs: https://lovelit.up.railway.app/llms.txt

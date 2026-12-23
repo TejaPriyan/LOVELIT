@@ -1,0 +1,16 @@
+# LOVELIT
+
+> Personalized digital gift studio by Teja Priyan for crafting animated letters, wax-sealed envelopes, illustrated scrapbooks, greeting cards, private QR share links, and high-resolution image or video exports.
+
+## Live URLs
+- [LOVELIT Studio](https://lovelit.up.railway.app/)
+- [Source Code (GitHub)](https://github.com/TejaPriyan/LOVELIT)
+
+## Core Features
+- **Interactive Gift Studio:** Compose multi-page scrapbooks, animated envelopes, voice-note keepsakes, and illustrated greeting cards with curated templates and paper textures.
+- **Private Sharing & QR Codes:** Generate unlisted shareable links (`/w/:id`, `noindex` for recipient privacy) and scannable QR codes.
+- **Image & Video Exports:** Render keepsakes into crisp images, printable packages, or animated video exports.
+- **Tech Stack:** React 19, TypeScript, esbuild, Node.js HTTP server with SQLite storage and PWA support.
+
+## Author
+- Teja Priyan — [GitHub](https://github.com/TejaPriyan)
